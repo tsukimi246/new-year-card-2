@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
  const $=s=>document.querySelector(s), dialog=$('#miniDialog'), title=$('#miniTitle'), status=$('#miniStatus'), body=$('#miniBody'), reset=$('#miniReset');let active='',clean=()=>{};const icon=name=>'<svg aria-hidden="true" viewBox="0 0 64 64"><use href="#i-'+name+'"/></svg>', yes=()=>window.holidaySound?.sparkle();
- const labels={memory:'Зимние пары',reaction:'Зимняя реакция',sumo:'Снежное сумо',reindeer:'Оленья упряжка',slingshot:'Подарочный выстрел'};
+ const labels={memory:'Зимние пары',reaction:'Зимняя реакция',sumo:'Снежное сумо',reindeer:'Оленья упряжка',slingshot:'Подарочный выстрел',piano:'Новогодняя музыкальная студия'};
  const shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
  const msg=t=>status.textContent=t;
  function record(key,score,low=false){try{let old=Number(localStorage.getItem('winter2-'+key)||0);let best=low?(old?Math.min(old,score):score):Math.max(old,score);localStorage.setItem('winter2-'+key,best);return best}catch{return score}}
@@ -25,12 +25,13 @@
   // Physical positions work regardless of the current keyboard layout.
   const codes={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ArrowUp:'arrowup',ArrowDown:'arrowdown',ArrowLeft:'arrowleft',ArrowRight:'arrowright',Space:' '};
   const russian={'ц':'w','ф':'a','ы':'s','в':'d'};
-  const keyOf=e=>codes[e.code]||russian[(e.key||'').toLowerCase()]||(e.key||'').toLowerCase();
+  const legacy={87:'w',65:'a',83:'s',68:'d',38:'arrowup',40:'arrowdown',37:'arrowleft',39:'arrowright',32:' '};
+  const keyOf=e=>codes[e.code]||legacy[e.keyCode||e.which]||russian[(e.key||'').toLowerCase()]||(e.key||'').toLowerCase();
   const valid=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '];
   const press=e=>{const k=keyOf(e);if(valid.includes(k)){e.preventDefault();keys.add(k)}};
   const release=e=>{const k=keyOf(e);if(valid.includes(k)){e.preventDefault();keys.delete(k)}};
-  const blur=()=>keys.clear();window.addEventListener('keydown',press,true);window.addEventListener('keyup',release,true);window.addEventListener('blur',blur);c.focus();
-  return()=>{window.removeEventListener('keydown',press,true);window.removeEventListener('keyup',release,true);window.removeEventListener('blur',blur);keys.clear()}
+  const blur=()=>keys.clear();window.addEventListener('keydown',press,true);window.addEventListener('keyup',release,true);document.addEventListener('keydown',press,true);document.addEventListener('keyup',release,true);window.addEventListener('blur',blur);c.focus({preventScroll:true});
+  return()=>{window.removeEventListener('keydown',press,true);window.removeEventListener('keyup',release,true);document.removeEventListener('keydown',press,true);document.removeEventListener('keyup',release,true);window.removeEventListener('blur',blur);keys.clear()}
  }
  function mobilePad(keys,bindings,name){const pad=document.createElement('div');pad.className='touch-pad';pad.setAttribute('aria-label',name);Object.entries(bindings).forEach(([label,k])=>{let b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label',name+' '+label);b.onpointerdown=e=>{e.preventDefault();keys.add(k);try{b.setPointerCapture(e.pointerId)}catch{}};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(k);pad.append(b)});return pad}
  games.sumo=()=>{
@@ -84,4 +85,27 @@
   draw();if(!done)frame=requestAnimationFrame(loop)}
   draw();frame=requestAnimationFrame(loop);clean=()=>cancelAnimationFrame(frame)
  };
+ // A small original sequencer: notes are entered by the player, with a synthesized sound.
+ games.piano=()=>{
+  window.holidaySound?.pauseMusic();
+  msg('Играй на клавишах или собери собственную мелодию в Piano Roll.');
+  const notes=[261.63,293.66,329.63,349.23,392,440,493.88,523.25],labels=['До','Ре','Ми','Фа','Соль','Ля','Си','До²'],keyNames=['A','S','D','F','G','H','J','K'];let cells=Array.from({length:8},()=>Array(16).fill(false)),buttons=[],step=-1,tick=null,playing=false,tempo=108;
+  const studio=document.createElement('div');studio.className='piano-studio';body.append(studio);
+  const keys=document.createElement('div');keys.className='studio-keys';studio.append(keys);const keyButtons=[];
+  function playNote(n){window.holidaySound?.note(notes[n],.3);let k=keyButtons[n];k.classList.add('played');setTimeout(()=>k.classList.remove('played'),200)}
+  notes.forEach((f,i)=>{const k=document.createElement('button');k.type='button';k.className='studio-key';k.innerHTML='<b>'+labels[i]+'</b><small>'+keyNames[i]+'</small>';k.setAttribute('aria-label',labels[i]);k.onclick=()=>playNote(i);keys.append(k);keyButtons.push(k)});
+  const roll=document.createElement('div');roll.className='piano-roll';studio.append(roll);
+  for(let n=7;n>=0;n--){const row=document.createElement('div');row.className='roll-row';let caption=document.createElement('span');caption.textContent=labels[n];row.append(caption);buttons[n]=[];for(let j=0;j<16;j++){let b=document.createElement('button');b.type='button';b.className='roll-cell';b.setAttribute('aria-label',labels[n]+', шаг '+(j+1));b.setAttribute('aria-pressed','false');b.onclick=()=>{cells[n][j]=!cells[n][j];b.classList.toggle('on',cells[n][j]);b.setAttribute('aria-pressed',String(cells[n][j]));if(cells[n][j])playNote(n)};row.append(b);buttons[n].push(b)}roll.append(row)}
+  const controls=document.createElement('div');controls.className='studio-controls';studio.append(controls);const mk=(name,fn)=>{const b=document.createElement('button');b.type='button';b.className='outline';b.textContent=name;b.onclick=fn;controls.append(b);return b};
+  function highlight(j){for(let n=0;n<8;n++)for(let k=0;k<16;k++)buttons[n][k].classList.toggle('beat',k===j)}
+  function stop(){clearInterval(tick);tick=null;playing=false;step=-1;highlight(-1);play.textContent='Воспроизвести'}
+  function beat(){step=(step+1)%16;highlight(step);for(let n=0;n<8;n++)if(cells[n][step])playNote(n)}
+  function toggle(){if(playing){stop();return}playing=true;play.textContent='Пауза';step=-1;beat();tick=setInterval(beat,60000/tempo/2)}
+  const play=mk('Воспроизвести',toggle);mk('Очистить',()=>{stop();cells.forEach(row=>row.fill(false));refresh()});mk('Пример',()=>{stop();cells.forEach(row=>row.fill(false));[[0,0],[2,2],[4,4],[5,6],[4,8],[2,10],[1,12],[0,14]].forEach(([n,j])=>cells[n][j]=true);refresh();msg('Зимний пример — нажми «Воспроизвести» или добавь свои ноты.')});
+  function refresh(){cells.forEach((row,n)=>row.forEach((v,j)=>{buttons[n][j].classList.toggle('on',v);buttons[n][j].setAttribute('aria-pressed',String(v))}))}
+  const label=document.createElement('label');label.className='studio-tempo';label.textContent='Темп: 108 BPM ';let range=document.createElement('input');range.type='range';range.min='60';range.max='180';range.value='108';range.setAttribute('aria-label','Темп BPM');const value=document.createElement('span');value.textContent='108 BPM';label.textContent='Темп ';label.append(range,value);studio.append(label);range.oninput=()=>{tempo=Number(range.value);value.textContent=tempo+' BPM';if(playing){clearInterval(tick);tick=setInterval(beat,60000/tempo/2)}};
+  let codes=['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK'];const press=e=>{if(e.repeat||e.target===range)return;let i=codes.indexOf(e.code);if(i<0)i=keyNames.indexOf((e.key||'').toUpperCase());if(i>=0){e.preventDefault();playNote(i)}};window.addEventListener('keydown',press,true);
+  clean=()=>{stop();window.removeEventListener('keydown',press,true);window.holidaySound?.resumeMusic()};
+ };
 })();
+

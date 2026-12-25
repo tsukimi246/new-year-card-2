@@ -1,10 +1,10 @@
 'use strict';
 (()=> {
  const $=s=>document.querySelector(s), intro=$('#intro'), hunt=$('#hunt'), lose=$('#lose'), victory=$('#victory'), win=$('#win'), world=$('#world'), ctx=world.getContext('2d'), timer=$('#timer'), status=$('#status');
- const HUNT_SECONDS=15;
+ const HUNT_SECONDS=20;
  let decoys=[],tracked=0,dashUntil=0,dashCooldown=0,misses=0,finishSeconds=0;
  let victoryTimer=0;
- let mode='intro', W=1,H=1,dpr=1, last=0,startTime=0,hit=0,frame=0,seed=1,rand=Math.random, target, beam={x:0,y:0,active:false}, dog, dogSeen=false,dogHeld=0,assistEnd=0,eyesUntil=0,nextEyes=0,lastSec=-1,blindUntil=0,flashUntil=0,footTime=0,down=null,marks=[],trees=[],specks=[],breadcrumbs=[];
+ let mode='candle', W=1,H=1,dpr=1, last=0,startTime=0,hit=0,frame=0,seed=1,rand=Math.random, target, beam={x:0,y:0,active:false}, dog, dogSeen=false,dogHeld=0,assistEnd=0,eyesUntil=0,nextEyes=0,lastSec=-1,blindUntil=0,flashUntil=0,footTime=0,down=null,marks=[],trees=[],specks=[],breadcrumbs=[];
  let sound=true, audio=null,musicId=null,musicStep=0,musicOn=true;
  const Audio=window.AudioContext||window.webkitAudioContext;
  function unlock(){if(!audio&&Audio) audio=new Audio();if(audio?.state==='suspended')audio.resume().catch(()=>{});}
@@ -20,7 +20,7 @@
  function updateSound(){for(const el of [$('#soundIntro'),$('#soundHunt')]){el.setAttribute('aria-pressed',String(sound));el.textContent=el.id==='soundIntro'?(sound?'Звук включён':'Звук выключен'):(sound?'Звук: вкл':'Звук: выкл')}$('#win [data-action=music]').setAttribute('aria-pressed',String(sound&&musicOn));}
  function toggleSound(){sound=!sound;if(sound)unlock();else stopMusic();updateSound();if(mode==='win')startMusic();}
  $('#soundIntro').onclick=$('#soundHunt').onclick=toggleSound;
- function screen(name){mode=name;for(const [n,e] of [['intro',intro],['hunt',hunt],['lose',lose],['victory',victory],['win',win]])e.hidden=n!==name;if(name!=='win')stopMusic();if(name==='win')window.scrollTo(0,0);}
+ function screen(name){mode=name;for(const [n,e] of [['candle',$('#candle')],['intro',intro],['hunt',hunt],['lose',lose],['victory',victory],['win',win]])e.hidden=n!==name;if(name!=='win')stopMusic();if(name==='win')window.scrollTo(0,0);}
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),hyp=Math.hypot, between=(a,b)=>a+rand()*(b-a);
  function localRand(s){return ()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
  function view(){let r=world.getBoundingClientRect();return {w:r.width||innerWidth,h:r.height||innerHeight}}
@@ -29,10 +29,11 @@
  function surface(){const r=localRand(seed);trees=Array.from({length:Math.max(14,Math.floor(W/52))},(_,i)=>({x:r()*W,y:H*(.27+r()*.7),scale:.45+r()*1.35,tint:r(),layer:i%3})).sort((a,b)=>a.y-b.y);specks=Array.from({length:Math.floor(W*H/2800)},()=>({x:r()*W,y:110+r()*(H-170),size:r()*2.2+.65,a:r()*.45+.15}));marks=Array.from({length:12},(_,i)=>({x:W*(.12+r()*.76),y:135+r()*Math.max(30,H-245),r:r()*6.28,kind:i%3}));dog={x:rand()<.5?W*.1:W*.9,y:Math.max(145,H*.79)}}
  function chooseGoal(t){const pad=Math.min(48,W*.12);let tries=0,nx,ny;do{nx=between(pad,W-pad);ny=between(Math.min(H*.29,124),Math.max(Math.min(H*.29,124)+8,H-100));tries++}while(hyp(nx-t.x,ny-t.y)<Math.min(W,H)*.27&&tries<12);t.gx=nx;t.gy=ny; }
  function spawn(near=null){let t={x:between(W*.15,W*.85),y:between(Math.min(H*.3,145),Math.max(Math.min(H*.3,145)+10,H*.78)),gx:0,gy:0,vx:0,vy:0};if(near){for(let i=0;i<10&&hyp(t.x-near.x,t.y-near.y)<Math.min(W,H)*.42;i++){t.x=between(W*.14,W*.86);t.y=between(Math.min(H*.3,145),Math.max(Math.min(H*.3,145)+10,H*.78))}}chooseGoal(t);return t}
- function resetHUD(){hit=0;misses=0;finishSeconds=0;$('#hitCount').textContent='0 / 3';[...$('#hitPips').children].forEach(i=>i.classList.remove('on'));timer.textContent='00:15';timer.parentElement.classList.remove('danger');$('#timebar').style.width='100%';$('#stageLabel').textContent='Следуй за следами'}
+ function resetHUD(){hit=0;misses=0;finishSeconds=0;$('#hitCount').textContent='0 / 3';[...$('#hitPips').children].forEach(i=>i.classList.remove('on'));timer.textContent='00:20';timer.parentElement.classList.remove('danger');$('#timebar').style.width='100%';$('#stageLabel').textContent='Следуй за следами'}
  function start(){unlock();cancelAnimationFrame(frame);screen('hunt');resetHUD();target=null;resize();seed=Math.floor(rand()*1e8);surface();target=spawn();beam={x:W/2,y:H/2,active:true};dogSeen=false;dogHeld=0;assistEnd=0;eyesUntil=0;decoys=[];tracked=0;dashUntil=0;dashCooldown=0;blindUntil=0;flashUntil=0;lastSec=-1;breadcrumbs=[];down=null;startTime=performance.now();last=startTime;nextEyes=startTime+700;status.textContent='Зелёные глаза могут быть обманкой. Ищи настоящего Гринча!';$('#hintArrow').hidden=true;world.focus({preventScroll:true});frame=requestAnimationFrame(loop)}
- $('#start').onclick=$('#restart').onclick=$('#tryAgain').onclick=$('#playAgain').onclick=start;
- $('#backStart').onclick=()=>screen('intro');
+ $('#start').onclick=$('#restart').onclick=$('#tryAgain').onclick=start;
+ $('#playAgain').onclick=()=>screen('intro');
+ $('#backStart').onclick=$('#returnHome').onclick=()=>{screen('win');startMusic()};
  function aim(x,y){beam.x=clamp(x,0,W);beam.y=clamp(y,0,H);beam.active=true;const t=performance.now();if(t-footTime>230){snowStep();footTime=t}}
  function coordinates(e){const r=world.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
  world.addEventListener('pointermove',e=>{if(mode!=='hunt')return;let p=coordinates(e);aim(p.x,p.y);if(down)down.moved=Math.max(down.moved,hyp(p.x-down.x,p.y-down.y));});
@@ -47,12 +48,12 @@
  function revealPostcard(){if(mode!=='victory')return;clearTimeout(victoryTimer);$('#giftShower').replaceChildren();screen('win');sparkle();burst(200);setTimeout(()=>burst(100),550);startMusic();}
  function giftVictory(){
   clearTimeout(victoryTimer);$('#finishTime').textContent='Осталось '+finishSeconds+' сек.';screen('victory');const shower=$('#giftShower');shower.replaceChildren();
-  const amount=innerWidth<600?36:55;
+  const amount=innerWidth<600?55:85;
   for(let i=0;i<amount;i++){const gift=document.createElementNS('http://www.w3.org/2000/svg','svg'),u=document.createElementNS('http://www.w3.org/2000/svg','use');gift.classList.add('burst-gift');gift.setAttribute('viewBox','0 0 64 64');u.setAttribute('href','#i-gift');gift.append(u);
-   const angle=i/amount*Math.PI*2+between(-.18,.18),spread=between(.45,1.05),dx=Math.cos(angle)*innerWidth*.56*spread,dy=Math.sin(angle)*innerHeight*.63*spread;gift.style.setProperty('--dx',dx+'px');gift.style.setProperty('--dy',dy+'px');gift.style.setProperty('--sz',between(innerWidth<600?27:38,innerWidth<600?66:92)+'px');gift.style.setProperty('--spin',between(-300,300)+'deg');gift.style.setProperty('--hue',[0,0,45,95,170,235,285][i%7]+'deg');gift.style.setProperty('--delay',between(520,800)+'ms');shower.append(gift);
+   const angle=i/amount*Math.PI*2+between(-.18,.18),spread=between(.45,1.05),dx=Math.cos(angle)*innerWidth*.56*spread,dy=Math.sin(angle)*innerHeight*.63*spread;gift.style.setProperty('--dx',dx+'px');gift.style.setProperty('--dy',dy+'px');gift.style.setProperty('--sz',between(innerWidth<600?27:38,innerWidth<600?66:92)+'px');gift.style.setProperty('--spin',between(-300,300)+'deg');gift.style.setProperty('--hue',[0,0,45,95,170,235,285][i%7]+'deg');gift.style.setProperty('--delay',between(480,980)+'ms');shower.append(gift);
   }
   sparkle();tone(145,.44,.07,'triangle',.48,70);[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,.38,.037,'sine',.64+i*.11));
-  victoryTimer=setTimeout(revealPostcard,window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?850:3050);
+  victoryTimer=setTimeout(revealPostcard,window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?850:4700);
  }
  $('#skipVictory').onclick=revealPostcard;
  function end(ok){cancelAnimationFrame(frame);$('#hintArrow').hidden=true;if(ok){giftVictory();}else{$('#loseHits').textContent=hit+' / 3';$('#loseMisses').textContent=misses;$('#loseNote').textContent=hit===2?'«Почти поймал! Но мешок всё равно мой.» — Гринч':hit===1?'«А ты не сдаёшься, да?» — Гринч':'«Подарочки теперь мои!» — Гринч';laugh();screen('lose');}}
@@ -101,26 +102,46 @@
  if(!dogSeen&&hyp(dog.x-beam.x,dog.y-beam.y)<Math.min(W,H)*.10){dogHeld+=dt;if(dogHeld>.42){dogSeen=true;assistEnd=now+2000;bark();message('Ты нашёл Макса! Он показывает, куда бежит Гринч.');$('#hintArrow').hidden=false;}}else dogHeld=0;if(now>assistEnd)$('#hintArrow').hidden=true;
  scene(now);frame=requestAnimationFrame(loop)}
  const countdown=$('#newyearClock');function updateNewYear(){const now=new Date(),date=new Date(2027,0,1),delta=Math.floor(Math.max(0,date-now)/1000);countdown.textContent=delta<=0?'С Новым 2027 годом!':Math.floor(delta/86400)+' д.  '+Math.floor(delta%86400/3600).toString().padStart(2,'0')+' ч.  '+Math.floor(delta%3600/60).toString().padStart(2,'0')+' м.  '+(delta%60).toString().padStart(2,'0')+' с.'}updateNewYear();setInterval(updateNewYear,1000);
- $('#nameForm').onsubmit=e=>{e.preventDefault();const n=$('#nameInput').value.trim();$('#greet').textContent=(n?n+', с Новым годом!':'С Новым годом!')+' Пусть 2027 принесёт тёплые встречи, смелые мечты, настоящих друзей и удивительные подарки.';sparkle();burst(90)};
+ function showLetter(text){const dialog=$('#cardDialog');$('#letterText').textContent=text;if(!dialog.open)dialog.showModal();sparkle();burst(90);}
+ $('#closeLetter').onclick=()=>$('#cardDialog').close();
+ $('#nameForm').onsubmit=e=>{e.preventDefault();unlock();const n=$('#nameInput').value.trim();const greeting=(n?n+', с Новым годом!':'С Новым годом!')+' Пусть 2027 принесёт тёплые встречи, смелые мечты, настоящих друзей и удивительные подарки.';$('#greet').textContent=greeting;showLetter(greeting);};
  const wishes=['Пусть самые смелые мечты станут планами, а планы — реальностью.','В новом году ты найдёшь то, что давно искал.','Пусть дом будет полон смеха и тепла.','Всё лучшее ещё впереди. И пусть удача будет на твоей стороне.','Пусть каждый день подарит маленькое чудо.','Смело открывай новые двери. За ними настоящие приключения.'];
- let snow=true,lights=true,snowLevel=2;
+ let snow=true,lights=true,snowLevel=2,fireplace=true;
  for(let i=0;i<120;i++){let p=document.createElement('span');p.className='snowbit';let s=between(2,8);p.style.cssText='left:'+between(0,100)+'%;width:'+s+'px;height:'+s+'px;animation-duration:'+between(2.8,9)+'s;animation-delay:-'+between(0,10)+'s';$('#snowfall').append(p)}
  const fx=$('#celebration'), fc=fx.getContext('2d');let particles=[],fxFrame=0,fxLast=0;function fxSize(){fx.width=innerWidth;fx.height=innerHeight}
  function burst(count=140){fxSize();let colors=['#e6b866','#f5e5ad','#c9584a','#92ccad','#fff6da'];for(let i=0;i<count;i++){const a=between(0,Math.PI*2),speed=between(70,450);particles.push({x:between(innerWidth*.12,innerWidth*.88),y:between(20,innerHeight*.28),vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-80,r:between(2,5),c:colors[Math.floor(rand()*colors.length)],life:between(.9,2.8),rot:between(0,7)})}if(!fxFrame){fxLast=performance.now();fxFrame=requestAnimationFrame(drawFX)}tone(392,.2,.04,'triangle');tone(659,.25,.028,'sine',.055)}
  function drawFX(t){let dt=Math.min(.05,(t-fxLast)/1000);fxLast=t;fc.clearRect(0,0,fx.width,fx.height);particles=particles.filter(p=>p.life>0);for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=140*dt;p.vx*=.99;p.life-=dt;p.rot+=dt*3;fc.save();fc.translate(p.x,p.y);fc.rotate(p.rot);fc.globalAlpha=clamp(p.life,0,1);fc.fillStyle=p.c;fc.fillRect(-p.r,-p.r/2,p.r*2,p.r);fc.restore()}fxFrame=particles.length&&mode==='win'?requestAnimationFrame(drawFX):0;if(!fxFrame)fc.clearRect(0,0,fx.width,fx.height)}
- document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{unlock();switch(b.dataset.action){case'lights':lights=!lights;$('#treeScene').classList.toggle('lights-off',!lights);b.setAttribute('aria-pressed',String(lights));break;case'snow':snowLevel=(snowLevel+1)%3;snow=snowLevel!==0;$('#snowfall').hidden=!snow;$('#snowfall').classList.toggle('heavy',snowLevel===2);b.setAttribute('aria-pressed',String(snow));$('#wish').textContent=['Снегопад остановлен. Сугробы пока остаются.','На фабрике идёт лёгкий снег.','Снег усилился! Сугробы быстро растут.'][snowLevel];document.querySelectorAll('.snowbit').forEach((fl,i)=>fl.hidden=snowLevel===1&&i>48);break;case'fire':burst(180);$('#wish').textContent='Пусть этот салют озарит твои мечты!';break;case'gift':$('#wish').textContent='В твоём подарке — '+['счастье на весь год!','неожиданное приключение!','встреча с хорошим другом!','большая удача!'][Math.floor(rand()*4)];burst(90);sparkle();break;case'music':musicOn=!(musicOn&&sound);if(musicOn)sound=true;updateSound();startMusic();break;case'wish':$('#wish').textContent=wishes[Math.floor(rand()*wishes.length)];sparkle();break}});
-
- document.querySelectorAll('.scene-object').forEach(el=>el.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();el.click?.();if(!el.click)el.dispatchEvent(new MouseEvent('click',{bubbles:true}));}}));
- // Snow grows in the yard. Every uncovered game stays playable until the yard is reset.
- const driftSlots=[...document.querySelectorAll('.dig-slot')].map((slot,i)=>({slot,card:slot.querySelector('.mini-card'),mound:slot.querySelector('.snow-drift'),depth:72+i%3*8,open:false}));
- const blanket=document.createElement('div');blanket.className='snow-blanket';win.append(blanket);let blanketHeight=12;
+ document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{unlock();switch(b.dataset.action){
+ case'lights':lights=!lights;$('#treeScene').classList.toggle('lights-off',!lights);b.setAttribute('aria-pressed',String(lights));$('#wish').textContent=lights?'Гирлянда зажглась. Проведи по лампочкам!':'Гирлянда погасла.';break;
+ case'snow':snowLevel=(snowLevel+1)%3;snow=snowLevel!==0;$('#snowfall').hidden=!snow;$('#snowfall').classList.toggle('heavy',snowLevel===2);b.setAttribute('aria-pressed',String(snow));$('#wish').textContent=['Снег за окном остановился.','За окном мягко падает снег.','За окном настоящая метель!'][snowLevel];document.querySelectorAll('.snowbit').forEach((fl,i)=>fl.hidden=snowLevel===1&&i>48);break;
+ case'fireplace':fireplace=!fireplace;b.setAttribute('aria-pressed',String(fireplace));$('#wish').textContent=fireplace?'Камин снова согревает домик.':'Камин погас. Можно зажечь его снова.';if(fireplace)sparkle();break;
+ case'fire':burst(220);$('#wish').textContent='Пусть этот салют озарит твои мечты!';break;
+ case'gift':$('#wish').textContent='В твоём подарке — '+['счастье на весь год!','неожиданное приключение!','встреча с хорошим другом!','большая удача!'][Math.floor(rand()*4)];burst(90);sparkle();break;
+ case'music':musicOn=!(musicOn&&sound);if(musicOn)sound=true;updateSound();startMusic();break;
+ case'wish':const wish=wishes[Math.floor(rand()*wishes.length)];$('#wish').textContent=wish;showLetter(wish);break;
+ }});
  $('#snowfall').classList.add('heavy');
- function updateDig(s){s.mound.style.setProperty('--depth',Math.max(2,s.depth)+'%');s.mound.style.setProperty('--progress',Math.max(0,100-s.depth)+'%');s.mound.querySelector('.dig-detail').textContent=s.depth>66?'Глубокий снег — копай!':s.depth>35?'Уже виднеется сюрприз':'Ещё чуть-чуть!';}
- function countDig(){const n=driftSlots.filter(s=>s.open).length;$('#digCount').textContent='Откопано '+n+' / '+driftSlots.length;}
- function scoop(s){if(s.open)return;unlock();snowStep();s.depth-=26;s.mound.classList.remove('digging');void s.mound.offsetWidth;s.mound.classList.add('digging');for(let i=0;i<9;i++){let chip=document.createElement('span');chip.className='snow-chip';chip.style.setProperty('--chip-x',between(-75,75)+'px');chip.style.setProperty('--chip-y',between(-65,30)+'px');s.mound.append(chip);setTimeout(()=>chip.remove(),520);}if(s.depth<=0){s.open=true;s.slot.classList.add('uncovered');s.mound.hidden=true;s.card.disabled=false;sparkle();countDig();$('#wish').textContent='Ты откопал игру: '+s.card.querySelector('b').textContent+'!';}else updateDig(s);}
- driftSlots.forEach(s=>{updateDig(s);s.mound.onclick=()=>scoop(s);let drag=null;s.mound.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};});s.mound.addEventListener('pointermove',e=>{if(drag&&e.buttons===1&&hyp(e.clientX-drag.x,e.clientY-drag.y)>55){drag={x:e.clientX,y:e.clientY};scoop(s)}});['pointerup','pointercancel','pointerleave'].forEach(e=>s.mound.addEventListener(e,()=>drag=null));});
- $('#buryAgain').onclick=()=>{driftSlots.forEach((s,i)=>{s.depth=72+i%3*8;s.open=false;s.card.disabled=true;s.mound.hidden=false;s.slot.classList.remove('uncovered');updateDig(s)});blanketHeight=12;blanket.style.setProperty('--blanket','12px');countDig();};
- setInterval(()=>{if(mode!=='win'||!snow)return;const amount=snowLevel===2?3:1;driftSlots.forEach(s=>{if(!s.open){s.depth=Math.min(94,s.depth+amount);updateDig(s)}});blanketHeight=Math.min(44,blanketHeight+amount);blanket.style.setProperty('--blanket',blanketHeight+'px');},2300);
- countDig();
- window.holidaySound={sparkle,tone,snowStep};
+ const snowBank=document.createElement('span');snowBank.className='window-snowbank';$('#snowfall').append(snowBank);let depth=4;setInterval(()=>{if(mode==='win'&&snow){depth=Math.min(34,depth+(snowLevel===2?2:1));snowBank.style.height=depth+'%'}},3500);
+ document.querySelectorAll('.present-game').forEach(el=>el.addEventListener('click',()=>{unlock();el.classList.add('opened');sparkle()}));
+ const notes=[261.63,293.66,329.63,349.23,392,440,493.88,523.25],secret=[0,2,4,5,4,2,0];let sequence=[],lastNote=-1,lastNoteAt=0;
+ function pianoNote(f,d=.25){unlock();tone(f,d,.07,'triangle');tone(f*2,Math.min(.15,d),.014,'sine');}
+ function ringBulb(b){if(!lights||mode!=='win')return;unlock();const i=Number(b.dataset.note),now=performance.now();if(lastNote===i&&now-lastNoteAt<150)return;const gap=now-lastNoteAt;if(gap>1450)sequence=[];lastNote=i;lastNoteAt=now;pianoNote(notes[i]);b.classList.add('note-on');setTimeout(()=>b.classList.remove('note-on'),220);sequence.push({i,t:now});sequence=sequence.slice(-secret.length);if(sequence.length===secret.length&&sequence.every((n,j)=>n.i===secret[j]&&(j===0||n.t-sequence[j-1].t>=100&&n.t-sequence[j-1].t<=1400))){sequence=[];burst(350);setTimeout(()=>burst(180),400);$('#wish').textContent='Секретная мелодия найдена! В небе над домиком праздничный салют.';sparkle()}}
+ document.querySelectorAll('.bulb').forEach(b=>{b.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')ringBulb(b)});b.addEventListener('pointerdown',()=>ringBulb(b));b.addEventListener('click',e=>{if(e.detail===0)ringBulb(b)});});
+ const garland=$('#musicalGarland');garland.addEventListener('pointermove',e=>{if(e.pointerType==='touch'&&e.buttons){const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('.bulb');if(b)ringBulb(b)}});
+ // Light three candles before the room opens. Pointer hover or touch-hold is enough.
+ const candle=$('#candle'),wicks=[...document.querySelectorAll('[data-wick]')];let lit=0,lightFrame=0,lightTimer=0,lightPoint={x:innerWidth/2,y:innerHeight*.55,active:false},holding=null,heldAt=0,lightDone=false;
+ function setLight(x,y){const r=candle.getBoundingClientRect();lightPoint={x:x-r.left,y:y-r.top,active:true};candle.style.setProperty('--cx',lightPoint.x+'px');candle.style.setProperty('--cy',lightPoint.y+'px');}
+ function candleFinish(){if(lightDone)return;lightDone=true;candle.classList.add('is-lit');$('#candleCount').textContent='Все 3 свечи горят!';sparkle();lightTimer=setTimeout(()=>{if(mode!=='candle')return;lights=true;$('#treeScene').classList.remove('lights-off');$('#win [data-action=lights]').setAttribute('aria-pressed','true');screen('win');startMusic();burst(120)},window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?150:1400)}
+ function lightWick(w){if(mode!=='candle'||lightDone||w.classList.contains('lit'))return;w.classList.add('lit');w.setAttribute('aria-label','Свеча зажжена');lit++;holding=null;$('#candleCount').textContent=lit+' из 3 свечей';sparkle();if(lit===3)candleFinish()}
+ function candleLoop(now){if(mode!=='candle')return;const r=candle.getBoundingClientRect(),radius=Math.min(innerWidth,innerHeight)*.15+lit*48+Math.sin(now/135)*5;candle.style.setProperty('--radius',Math.max(58,radius)+'px');candle.style.setProperty('--ambient',String(Math.max(.12,.99-lit*.22)));
+   let near=null;for(const w of wicks){const b=w.getBoundingClientRect(),wx=b.left-r.left+b.width/2,wy=b.top-r.top+b.height*.4;const close=lightPoint.active&&hyp(lightPoint.x-wx,lightPoint.y-wy)<Math.max(38,b.width*.6);w.classList.toggle('in-reach',close);if(close&&!w.classList.contains('lit'))near=w;}
+   if(near!==holding){holding=near;heldAt=now;}if(holding&&now-heldAt>=500)lightWick(holding);if(!lightDone)lightFrame=requestAnimationFrame(candleLoop);
+ }
+ function resetCandle(){clearTimeout(lightTimer);cancelAnimationFrame(lightFrame);screen('candle');lit=0;lightDone=false;holding=null;lightPoint={x:innerWidth/2,y:innerHeight*.52,active:false};candle.classList.remove('is-lit');wicks.forEach((w,i)=>{w.classList.remove('lit','in-reach');w.setAttribute('aria-label','Свеча '+(i+1))});$('#candleCount').textContent='0 из 3 свечей';candle.style.setProperty('--cx','50%');candle.style.setProperty('--cy','52%');lightFrame=requestAnimationFrame(candleLoop)}
+ candle.addEventListener('pointermove',e=>setLight(e.clientX,e.clientY));candle.addEventListener('pointerdown',e=>{unlock();setLight(e.clientX,e.clientY);});candle.addEventListener('pointerup',e=>{if(e.pointerType==='touch'){lightPoint.active=false;holding=null;}});candle.addEventListener('pointercancel',()=>{lightPoint.active=false;holding=null;});candle.addEventListener('pointerleave',()=>{lightPoint.active=false;holding=null;});
+ wicks.forEach(w=>{w.addEventListener('click',e=>{if(e.detail===0){unlock();const rect=w.getBoundingClientRect();setLight(rect.left+rect.width/2,rect.top+rect.height*.4);lightWick(w)}});w.addEventListener('focus',()=>{const r=w.getBoundingClientRect();setLight(r.left+r.width/2,r.top+r.height*.4)})});
+ $('#relight').onclick=()=>resetCandle();
+ resetCandle();
+ window.holidaySound={sparkle,tone,snowStep,note:pianoNote,pauseMusic:stopMusic,resumeMusic:startMusic};
 })();
+
