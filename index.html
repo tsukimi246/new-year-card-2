@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101812"><title>Поймай похитителя праздника | Новый год 2027</title><link rel="stylesheet" href="style.css?v=7-bag"><script defer src="script.js?v=7-bag"></script><script defer src="arcade.js?v=6-cabin"></script></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101812"><title>Поймай похитителя праздника | Новый год 2027</title><link rel="stylesheet" href="style.css?v=8-full-room"><script defer src="script.js?v=8-full-room"></script><script defer src="arcade.js?v=8-studio"></script></head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="i-light" viewBox="0 0 64 64"><path d="M22 30h20l-4 9v20H26V39z" fill="#987b46" stroke="#f1d5a1" stroke-width="2"/><path d="M20 24h24v7H20z" fill="#e5be75"/><path d="m22 22-12-17 44 0-12 17" fill="#ecce89" opacity=".3" stroke="#f1d7a4" stroke-width="2"/><path d="M30 43h4v8h-4z" fill="#fff5ce"/></symbol>
@@ -16,18 +16,18 @@
 <symbol id="i-tree" viewBox="0 0 64 64"><path d="M29 48h6v12h-6z" fill="#9b7450"/><path d="m32 7 13 17h-7l15 16h-9l13 11H7l13-11h-9l15-16h-7z" fill="#2f7459" stroke="#8ebf9b" stroke-width="1.5"/><path d="M18 38q18 5 29-8M24 25q9 3 16-2" stroke="#ecc66c" stroke-width="2" fill="none"/><circle cx="24" cy="40" r="3" fill="#d66b59"/><circle cx="38" cy="32" r="3" fill="#edce72"/></symbol>
 </defs></svg>
 <div class="grain"></div>
-<section id="candle" class="screen candle-entry" aria-label="Зажги три свечи">
+<section id="candle" class="screen candle-entry" aria-label="Зажги три свечи" hidden>
  <div class="candle-room"></div><div class="candle-shade"></div>
- <div class="candle-top"><p>НОВОГОДНИЙ ДОМИК</p><h1>Зажги свет</h1><p>Найди три фитиля. Поднеси к каждому пламя и задержись на полсекунды.</p><div id="candleCount" aria-live="polite">0 из 3 свечей</div></div>
+ <div class="candle-top"><p>НОВОГОДНИЙ ДОМИК</p><h1>Зажги свет</h1><p>Праздник спасён! Теперь зажги три фитиля: поднеси пламя и задержись на полсекунды.</p><div id="candleCount" aria-live="polite">0 из 3 свечей</div></div>
  <button class="wick wick-one" data-wick="1" aria-label="Первая свеча" type="button"><span class="wick-flame"></span><span class="wick-body"></span></button>
  <button class="wick wick-two" data-wick="2" aria-label="Вторая свеча" type="button"><span class="wick-flame"></span><span class="wick-body"></span></button>
  <button class="wick wick-three" data-wick="3" aria-label="Третья свеча" type="button"><span class="wick-flame"></span><span class="wick-body"></span></button>
  <div id="candleCursor" aria-hidden="true"><span></span></div>
  <div class="candle-foot">Води мышью или пальцем по комнате. На телефоне удерживай палец над свечой.</div>
 </section>
-<main id="intro" class="intro screen" hidden>
+<main id="intro" class="intro screen">
 <header class="mast"><span class="seal"><svg><use href="#i-star"/></svg></span><span>ЗИМНЕЕ ДЕЛО / 2027</span><span class="mast-right">НОВОГОДНЯЯ ОТКРЫТКА</span></header>
-<section class="intro-center"><p class="eyebrow"><span class="live-dot"></span> 31 декабря · 23:59</p><div class="eyes" aria-hidden="true"><i></i><i></i></div><h1>Куда пропал<br><em>Новый год?</em></h1><p class="lead">Гринч отключил свет и украл мешок с твоими новогодними поздравлениями и подарками.</p><div class="brief"><div><svg><use href="#i-clock"/></svg><strong>20 секунд</strong><small>До боя курантов</small></div><div><svg><use href="#i-light"/></svg><strong>Фонарик</strong><small>Ищи в темноте</small></div><div><svg><use href="#i-target"/></svg><strong>3 попадания</strong><small>Не промахнись</small></div></div><button id="start" class="gold-button">Включить фонарик <span>→</span></button><button id="soundIntro" class="subtle" aria-pressed="true">Звук включён</button><button id="returnHome" class="subtle" type="button">Вернуться в домик</button><p class="hint">Мышь или палец — луч света. Тапни по Гринчу, когда найдёшь его. Не ведись на ложные глаза: промах отнимает секунду.</p></section><footer>ПРАКТИЧЕСКАЯ РАБОТА №4 <span>ОПЕРАЦИЯ: ВЕРНУТЬ НОВЫЙ ГОД</span></footer>
+<section class="intro-center"><p class="eyebrow"><span class="live-dot"></span> 31 декабря · 23:59</p><div class="eyes" aria-hidden="true"><i></i><i></i></div><h1>Куда пропал<br><em>Новый год?</em></h1><p class="lead">Гринч отключил свет и украл мешок с твоими новогодними поздравлениями и подарками.</p><div class="brief"><div><svg><use href="#i-clock"/></svg><strong>20 секунд</strong><small>До боя курантов</small></div><div><svg><use href="#i-light"/></svg><strong>Фонарик</strong><small>Ищи в темноте</small></div><div><svg><use href="#i-target"/></svg><strong>3 попадания</strong><small>Не промахнись</small></div></div><button id="start" class="gold-button">Включить фонарик <span>→</span></button><button id="soundIntro" class="subtle" aria-pressed="true">Звук включён</button><button id="returnHome" class="subtle" type="button" hidden>Вернуться в домик</button><p class="hint">Мышь или палец — луч света. Тапни по Гринчу, когда найдёшь его. Не ведись на ложные глаза: промах отнимает секунду.</p></section><footer>ПРАКТИЧЕСКАЯ РАБОТА №4 <span>ОПЕРАЦИЯ: ВЕРНУТЬ НОВЫЙ ГОД</span></footer>
 </main>
 <section id="hunt" class="screen hunt" hidden aria-label="Погоня за Гринчем">
 <canvas id="world" aria-label="Заснеженный лес с фонариком" tabindex="0"></canvas>
@@ -56,7 +56,7 @@
 <canvas id="celebration"></canvas>
 <header class="win-nav"><div><svg><use href="#i-star"/></svg> ДОМИК, ГДЕ ЖИВЁТ НОВЫЙ ГОД</div><div class="nav-actions"><button id="relight" class="outline">Зажечь свечи заново</button><button id="playAgain" class="outline">Поймать Гринча</button></div></header>
 <section class="home-hero">
- <div class="home-heading"><p class="eyebrow">ДОБРО ПОЖАЛОВАТЬ ДОМОЙ</p><h2>С Новым <em>2027 годом!</em></h2><p>Устраивайся поудобнее. Камин уже горит. Но на ёлке притаился мешок Гринча!</p></div>
+ <div class="home-heading"><p class="eyebrow">ДОБРО ПОЖАЛОВАТЬ ДОМОЙ</p><h2>С Новым <em>2027 годом!</em></h2><p>Гринч пойман. Камин горит, подарки ждут под ёлкой.</p></div>
  <div class="room-scene" id="treeScene">
   <div class="room-photo"></div><div class="room-vignette"></div>
   <div id="snowfall"></div>
@@ -72,12 +72,9 @@
   <button class="room-object fire-object" data-action="fire" aria-label="Запустить салют"><svg viewBox="0 0 60 75"><path d="m28 10 18 24H10Z" fill="#f3ce79"/><rect x="14" y="34" width="28" height="30" fill="#b6473c"/><path d="M14 43h28M14 55h28" stroke="#ecd29b" stroke-width="4"/><path d="M29 64v10" stroke="#efd6a0" stroke-width="4"/></svg><span class="object-label">Салют</span></button>
   <button class="room-object gift-object" data-action="gift" aria-label="Открыть сюрприз"><svg><use href="#i-gift"/></svg><span class="object-label">Сюрприз</span></button>
   <div class="presents" aria-label="Подарки с мини-играми">
-   <p>Подарки под ёлкой</p>
+   <p>Подарки с играми</p>
    <div class="present-grid">
-    <button class="present-game" data-game="memory" aria-label="Зимние пары"><svg><use href="#i-gift"/></svg><span>Зимние пары</span></button>
-    <button class="present-game" data-game="reaction" aria-label="Зимняя реакция"><svg><use href="#i-gift"/></svg><span>Реакция</span></button>
     <button class="present-game" data-game="sumo" aria-label="Снежное сумо на двоих"><svg><use href="#i-gift"/></svg><span>Снежное сумо</span></button>
-    <button class="present-game" data-game="reindeer" aria-label="Оленья упряжка"><svg><use href="#i-gift"/></svg><span>Упряжка</span></button>
     <button class="present-game" data-game="slingshot" aria-label="Подарочный выстрел"><svg><use href="#i-gift"/></svg><span>Рогатка</span></button>
     <button class="present-game" data-game="piano" aria-label="Новогодняя музыкальная студия"><svg><use href="#i-gift"/></svg><span>Музыкальная студия</span></button>
    </div>

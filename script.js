@@ -4,7 +4,7 @@
  const HUNT_SECONDS=20;
  let decoys=[],tracked=0,dashUntil=0,dashCooldown=0,misses=0,finishSeconds=0;
  let victoryTimer=0;
- let mode='candle', W=1,H=1,dpr=1, last=0,startTime=0,hit=0,frame=0,seed=1,rand=Math.random, target, beam={x:0,y:0,active:false}, dog, dogSeen=false,dogHeld=0,assistEnd=0,eyesUntil=0,nextEyes=0,lastSec=-1,blindUntil=0,flashUntil=0,footTime=0,down=null,marks=[],trees=[],specks=[],breadcrumbs=[];
+ let mode='intro', unlocked=false, W=1,H=1,dpr=1, last=0,startTime=0,hit=0,frame=0,seed=1,rand=Math.random, target, beam={x:0,y:0,active:false}, dog, dogSeen=false,dogHeld=0,assistEnd=0,eyesUntil=0,nextEyes=0,lastSec=-1,blindUntil=0,flashUntil=0,footTime=0,down=null,marks=[],trees=[],specks=[],breadcrumbs=[];
  let sound=true, audio=null,musicId=null,musicStep=0,musicOn=true;
  const Audio=window.AudioContext||window.webkitAudioContext;
  function unlock(){if(!audio&&Audio) audio=new Audio();if(audio?.state==='suspended')audio.resume().catch(()=>{});}
@@ -32,9 +32,9 @@
  function resetHUD(){hit=0;misses=0;finishSeconds=0;$('#hitCount').textContent='0 / 3';[...$('#hitPips').children].forEach(i=>i.classList.remove('on'));timer.textContent='00:20';timer.parentElement.classList.remove('danger');$('#timebar').style.width='100%';$('#stageLabel').textContent='Следуй за следами'}
  function start(){unlock();cancelAnimationFrame(frame);screen('hunt');resetHUD();target=null;resize();seed=Math.floor(rand()*1e8);surface();target=spawn();beam={x:W/2,y:H/2,active:true};dogSeen=false;dogHeld=0;assistEnd=0;eyesUntil=0;decoys=[];tracked=0;dashUntil=0;dashCooldown=0;blindUntil=0;flashUntil=0;lastSec=-1;breadcrumbs=[];down=null;startTime=performance.now();last=startTime;nextEyes=startTime+700;status.textContent='Зелёные глаза могут быть обманкой. Ищи настоящего Гринча!';$('#hintArrow').hidden=true;world.focus({preventScroll:true});frame=requestAnimationFrame(loop)}
  $('#start').onclick=$('#restart').onclick=$('#tryAgain').onclick=start;
- $('#playAgain').onclick=()=>screen('intro');
+ $('#playAgain').onclick=()=>{screen('intro');$('#returnHome').hidden=!unlocked};
  $('#grinchBag').onclick=start;
- $('#backStart').onclick=$('#returnHome').onclick=()=>{screen('win');startMusic()};
+ $('#backStart').onclick=$('#returnHome').onclick=()=>{screen(unlocked?'win':'intro');if(unlocked)startMusic()};
  function aim(x,y){beam.x=clamp(x,0,W);beam.y=clamp(y,0,H);beam.active=true;const t=performance.now();if(t-footTime>230){snowStep();footTime=t}}
  function coordinates(e){const r=world.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
  world.addEventListener('pointermove',e=>{if(mode!=='hunt')return;let p=coordinates(e);aim(p.x,p.y);if(down)down.moved=Math.max(down.moved,hyp(p.x-down.x,p.y-down.y));});
@@ -46,7 +46,7 @@
  function lightRadius(){return clamp(Math.min(W,H)*.087,34,65)-hit*3}
  function hitRadius(){return clamp(Math.min(W,H)*.040,19,29)-hit*2}
  function shoot(){const now=performance.now();if(now<blindUntil)return;const dist=hyp(beam.x-target.x,beam.y-target.y);if(dist<=hitRadius()+5){hit++;flashUntil=now+350;sparkle();$('#hitCount').textContent=hit+' / 3';[...$('#hitPips').children].slice(0,hit).forEach(i=>i.classList.add('on'));if(hit===3){finishSeconds=Math.max(0,Math.ceil(HUNT_SECONDS-(now-startTime)/1000));end(true);return;}$('#stageLabel').textContent=hit===1?'Он ускорился!':'Последний шанс!';message(hit===1?'Первое попадание. Гринч бежит быстрее!':'Два попадания. Теперь он ещё проворнее!');blindUntil=now+330;target=spawn(target);nextEyes=now+650;eyesUntil=now+350;decoys=[];tracked=0;dashUntil=0;}else{misses++;startTime-=1000;laugh();message('Промах! −1 секунда. Гринч смеётся.');flashUntil=now+120;blindUntil=now+370;}}
- function revealPostcard(){if(mode!=='victory')return;clearTimeout(victoryTimer);$('#giftShower').replaceChildren();screen('win');sparkle();burst(200);setTimeout(()=>burst(100),550);startMusic();}
+ function revealPostcard(){if(mode!=='victory')return;clearTimeout(victoryTimer);$('#giftShower').replaceChildren();resetCandle();sparkle();}
  function giftVictory(){
   clearTimeout(victoryTimer);$('#finishTime').textContent='Осталось '+finishSeconds+' сек.';screen('victory');const shower=$('#giftShower');shower.replaceChildren();
   const amount=innerWidth<600?55:85;
@@ -125,14 +125,14 @@
  const snowBank=document.createElement('span');snowBank.className='window-snowbank';$('#snowfall').append(snowBank);let depth=4;setInterval(()=>{if(mode==='win'&&snow){depth=Math.min(13,depth+(snowLevel===2?2:1));snowBank.style.height=depth+'%'}},3500);
  document.querySelectorAll('.present-game').forEach(el=>el.addEventListener('click',()=>{unlock();el.classList.add('opened');sparkle()}));
  const notes=[261.63,293.66,329.63,349.23,392,440,493.88,523.25],secret=[0,2,4,5,4,2,0];let sequence=[],lastNote=-1,lastNoteAt=0;
- function pianoNote(f,d=.25){unlock();tone(f,d,.07,'triangle');tone(f*2,Math.min(.15,d),.014,'sine');}
+ function pianoNote(f,d=.25,velocity=1){unlock();tone(f,d,.14*velocity,'triangle');tone(f*2,Math.min(.15,d),.027*velocity,'sine');}
  function ringBulb(b){if(!lights||mode!=='win')return;unlock();const i=Number(b.dataset.note),now=performance.now();if(lastNote===i&&now-lastNoteAt<150)return;const gap=now-lastNoteAt;if(gap>1450)sequence=[];lastNote=i;lastNoteAt=now;pianoNote(notes[i]);b.classList.add('note-on');setTimeout(()=>b.classList.remove('note-on'),220);sequence.push({i,t:now});sequence=sequence.slice(-secret.length);if(sequence.length===secret.length&&sequence.every((n,j)=>n.i===secret[j]&&(j===0||n.t-sequence[j-1].t>=100&&n.t-sequence[j-1].t<=1400))){sequence=[];burst(350);setTimeout(()=>burst(180),400);$('#wish').textContent='Секретная мелодия найдена! В небе над домиком праздничный салют.';sparkle()}}
  document.querySelectorAll('.bulb').forEach(b=>{b.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')ringBulb(b)});b.addEventListener('pointerdown',()=>ringBulb(b));b.addEventListener('click',e=>{if(e.detail===0)ringBulb(b)});});
  const garland=$('#musicalGarland');garland.addEventListener('pointermove',e=>{if(e.pointerType==='touch'&&e.buttons){const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('.bulb');if(b)ringBulb(b)}});
  // Light three candles before the room opens. Pointer hover or touch-hold is enough.
  const candle=$('#candle'),wicks=[...document.querySelectorAll('[data-wick]')];let lit=0,lightFrame=0,lightTimer=0,lightPoint={x:innerWidth/2,y:innerHeight*.55,active:false},holding=null,heldAt=0,lightDone=false;
  function setLight(x,y){const r=candle.getBoundingClientRect();lightPoint={x:x-r.left,y:y-r.top,active:true};candle.style.setProperty('--cx',lightPoint.x+'px');candle.style.setProperty('--cy',lightPoint.y+'px');}
- function candleFinish(){if(lightDone)return;lightDone=true;candle.classList.add('is-lit');$('#candleCount').textContent='Все 3 свечи горят!';sparkle();lightTimer=setTimeout(()=>{if(mode!=='candle')return;lights=true;$('#treeScene').classList.remove('lights-off');$('#win [data-action=lights]').setAttribute('aria-pressed','true');screen('win');startMusic();burst(120)},window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?150:1400)}
+ function candleFinish(){if(lightDone)return;lightDone=true;candle.classList.add('is-lit');$('#candleCount').textContent='Все 3 свечи горят!';sparkle();lightTimer=setTimeout(()=>{if(mode!=='candle')return;unlocked=true;$('#returnHome').hidden=false;lights=true;$('#treeScene').classList.remove('lights-off');$('#win [data-action=lights]').setAttribute('aria-pressed','true');screen('win');startMusic();burst(120)},window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?150:1400)}
  function lightWick(w){if(mode!=='candle'||lightDone||w.classList.contains('lit'))return;w.classList.add('lit');w.setAttribute('aria-label','Свеча зажжена');lit++;holding=null;$('#candleCount').textContent=lit+' из 3 свечей';sparkle();if(lit===3)candleFinish()}
  function candleLoop(now){if(mode!=='candle')return;const r=candle.getBoundingClientRect(),radius=Math.min(innerWidth,innerHeight)*.15+lit*48+Math.sin(now/135)*5;candle.style.setProperty('--radius',Math.max(58,radius)+'px');candle.style.setProperty('--ambient',String(Math.max(.12,.99-lit*.22)));
    let near=null;for(const w of wicks){const b=w.getBoundingClientRect(),wx=b.left-r.left+b.width/2,wy=b.top-r.top+b.height*.4;const close=lightPoint.active&&hyp(lightPoint.x-wx,lightPoint.y-wy)<Math.max(38,b.width*.6);w.classList.toggle('in-reach',close);if(close&&!w.classList.contains('lit'))near=w;}
@@ -142,7 +142,19 @@
  candle.addEventListener('pointermove',e=>setLight(e.clientX,e.clientY));candle.addEventListener('pointerdown',e=>{unlock();setLight(e.clientX,e.clientY);});candle.addEventListener('pointerup',e=>{if(e.pointerType==='touch'){lightPoint.active=false;holding=null;}});candle.addEventListener('pointercancel',()=>{lightPoint.active=false;holding=null;});candle.addEventListener('pointerleave',()=>{lightPoint.active=false;holding=null;});
  wicks.forEach(w=>{w.addEventListener('click',e=>{if(e.detail===0){unlock();const rect=w.getBoundingClientRect();setLight(rect.left+rect.width/2,rect.top+rect.height*.4);lightWick(w)}});w.addEventListener('focus',()=>{const r=w.getBoundingClientRect();setLight(r.left+r.width/2,r.top+r.height*.4)})});
  $('#relight').onclick=()=>resetCandle();
- resetCandle();
- window.holidaySound={sparkle,tone,snowStep,note:pianoNote,pauseMusic:stopMusic,resumeMusic:startMusic};
+ screen('intro');
+ function drumNoise(duration,volume,filterType,freq,delay=0){
+  if(!sound||!audio)return;const t=audio.currentTime+delay,b=audio.createBuffer(1,Math.ceil(audio.sampleRate*duration),audio.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1);const src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();src.buffer=b;f.type=filterType;f.frequency.value=freq;f.Q.value=.8;g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.0001,t+duration);src.connect(f);f.connect(g);g.connect(audio.destination);src.start(t);src.stop(t+duration+.01);
+ }
+ function drumSound(name,v=1){unlock();if(!sound||!audio)return;switch(name){
+ case'kick':tone(140,.24,.31*v,'sine',0,43);tone(300,.032,.055*v,'triangle',0,75);break;
+ case'808':tone(72,.54,.24*v,'sine',0,42);tone(144,.12,.025*v,'triangle',0,84);break;
+ case'snare':drumNoise(.19,.18*v,'bandpass',1700);tone(190,.095,.075*v,'triangle',0,110);break;
+ case'clap':[0,.014,.028].forEach(t=>drumNoise(.045,.15*v,'bandpass',1250,t));drumNoise(.14,.11*v,'highpass',1900,.04);break;
+ case'hat':drumNoise(.055,.105*v,'highpass',6800);break;
+ case'openhat':drumNoise(.28,.11*v,'highpass',5400);break;
+ case'perc':tone(780,.075,.09*v,'triangle',0,380);tone(1130,.035,.025*v,'sine',0,720);break;
+ }}
+ window.holidaySound={sparkle,tone,snowStep,note:pianoNote,drum:drumSound,pauseMusic:stopMusic,resumeMusic:startMusic};
 })();
 
