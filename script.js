@@ -1,6 +1,8 @@
 'use strict';
 (()=> {
  const $=s=>document.querySelector(s), intro=$('#intro'), hunt=$('#hunt'), lose=$('#lose'), win=$('#win'), world=$('#world'), ctx=world.getContext('2d'), timer=$('#timer'), status=$('#status');
+ const HUNT_SECONDS=30;
+ let decoys=[],tracked=0,dashUntil=0,dashCooldown=0;
  let mode='intro', W=1,H=1,dpr=1, last=0,startTime=0,hit=0,frame=0,seed=1,rand=Math.random, target, beam={x:0,y:0,active:false}, dog, dogSeen=false,dogHeld=0,assistEnd=0,eyesUntil=0,nextEyes=0,lastSec=-1,blindUntil=0,flashUntil=0,footTime=0,down=null,marks=[],trees=[],specks=[],breadcrumbs=[];
  let sound=true, audio=null,musicId=null,musicStep=0,musicOn=true;
  const Audio=window.AudioContext||window.webkitAudioContext;
@@ -26,8 +28,8 @@
  function surface(){const r=localRand(seed);trees=Array.from({length:Math.max(14,Math.floor(W/52))},(_,i)=>({x:r()*W,y:H*(.27+r()*.7),scale:.45+r()*1.35,tint:r(),layer:i%3})).sort((a,b)=>a.y-b.y);specks=Array.from({length:Math.floor(W*H/2800)},()=>({x:r()*W,y:110+r()*(H-170),size:r()*2.2+.65,a:r()*.45+.15}));marks=Array.from({length:12},(_,i)=>({x:W*(.12+r()*.76),y:135+r()*Math.max(30,H-245),r:r()*6.28,kind:i%3}));dog={x:rand()<.5?W*.1:W*.9,y:Math.max(145,H*.79)}}
  function chooseGoal(t){const pad=Math.min(48,W*.12);let tries=0,nx,ny;do{nx=between(pad,W-pad);ny=between(Math.min(H*.29,124),Math.max(Math.min(H*.29,124)+8,H-100));tries++}while(hyp(nx-t.x,ny-t.y)<Math.min(W,H)*.27&&tries<12);t.gx=nx;t.gy=ny; }
  function spawn(near=null){let t={x:between(W*.15,W*.85),y:between(Math.min(H*.3,145),Math.max(Math.min(H*.3,145)+10,H*.78)),gx:0,gy:0,vx:0,vy:0};if(near){for(let i=0;i<10&&hyp(t.x-near.x,t.y-near.y)<Math.min(W,H)*.42;i++){t.x=between(W*.14,W*.86);t.y=between(Math.min(H*.3,145),Math.max(Math.min(H*.3,145)+10,H*.78))}}chooseGoal(t);return t}
- function resetHUD(){hit=0;$('#hitCount').textContent='0 / 3';[...$('#hitPips').children].forEach(i=>i.classList.remove('on'));timer.textContent='01:00';timer.parentElement.classList.remove('danger');$('#timebar').style.width='100%';$('#stageLabel').textContent='Следуй за следами'}
- function start(){unlock();cancelAnimationFrame(frame);screen('hunt');resetHUD();target=null;resize();seed=Math.floor(rand()*1e8);surface();target=spawn();beam={x:W/2,y:H/2,active:true};dogSeen=false;dogHeld=0;assistEnd=0;eyesUntil=0;blindUntil=0;flashUntil=0;lastSec=-1;breadcrumbs=[];down=null;startTime=performance.now();last=startTime;nextEyes=startTime+700;status.textContent='Зелёные глаза выдают его в темноте. Найди трижды!';$('#hintArrow').hidden=true;world.focus({preventScroll:true});frame=requestAnimationFrame(loop)}
+ function resetHUD(){hit=0;$('#hitCount').textContent='0 / 3';[...$('#hitPips').children].forEach(i=>i.classList.remove('on'));timer.textContent='00:30';timer.parentElement.classList.remove('danger');$('#timebar').style.width='100%';$('#stageLabel').textContent='Следуй за следами'}
+ function start(){unlock();cancelAnimationFrame(frame);screen('hunt');resetHUD();target=null;resize();seed=Math.floor(rand()*1e8);surface();target=spawn();beam={x:W/2,y:H/2,active:true};dogSeen=false;dogHeld=0;assistEnd=0;eyesUntil=0;decoys=[];tracked=0;dashUntil=0;dashCooldown=0;blindUntil=0;flashUntil=0;lastSec=-1;breadcrumbs=[];down=null;startTime=performance.now();last=startTime;nextEyes=startTime+700;status.textContent='Зелёные глаза могут быть обманкой. Ищи настоящего Гринча!';$('#hintArrow').hidden=true;world.focus({preventScroll:true});frame=requestAnimationFrame(loop)}
  $('#start').onclick=$('#restart').onclick=$('#tryAgain').onclick=$('#playAgain').onclick=start;
  $('#backStart').onclick=()=>screen('intro');
  function aim(x,y){beam.x=clamp(x,0,W);beam.y=clamp(y,0,H);beam.active=true;const t=performance.now();if(t-footTime>230){snowStep();footTime=t}}
@@ -38,8 +40,9 @@
  world.addEventListener('pointercancel',()=>{down=null});
  world.addEventListener('keydown',e=>{if(mode!=='hunt')return;let x=beam.x,y=beam.y;switch(e.key){case'ArrowLeft':x-=24;break;case'ArrowRight':x+=24;break;case'ArrowUp':y-=24;break;case'ArrowDown':y+=24;break;case' ':case'Enter':e.preventDefault();shoot();return;default:return}e.preventDefault();aim(x,y)});
  function message(text){status.textContent=text}
+ function lightRadius(){return clamp(Math.min(W,H)*.115,43,86)-hit*4}
  function hitRadius(){return clamp(Math.min(W,H)*.045,25,34)-hit*3}
- function shoot(){const now=performance.now();if(now<blindUntil)return;const dist=hyp(beam.x-target.x,beam.y-target.y);if(dist<=hitRadius()+7){hit++;flashUntil=now+350;sparkle();$('#hitCount').textContent=hit+' / 3';[...$('#hitPips').children].slice(0,hit).forEach(i=>i.classList.add('on'));if(hit===3){end(true);return;}$('#stageLabel').textContent=hit===1?'Он ускорился!':'Последний шанс!';message(hit===1?'Первое попадание. Гринч бежит быстрее!':'Два попадания. Теперь он ещё проворнее!');blindUntil=now+330;target=spawn(target);nextEyes=now+900;eyesUntil=now+540;}else{laugh();message('Промах! Гринч злорадно хихикает.');flashUntil=now+120;blindUntil=now+230;}}
+ function shoot(){const now=performance.now();if(now<blindUntil)return;const dist=hyp(beam.x-target.x,beam.y-target.y);if(dist<=hitRadius()+7){hit++;flashUntil=now+350;sparkle();$('#hitCount').textContent=hit+' / 3';[...$('#hitPips').children].slice(0,hit).forEach(i=>i.classList.add('on'));if(hit===3){end(true);return;}$('#stageLabel').textContent=hit===1?'Он ускорился!':'Последний шанс!';message(hit===1?'Первое попадание. Гринч бежит быстрее!':'Два попадания. Теперь он ещё проворнее!');blindUntil=now+330;target=spawn(target);nextEyes=now+650;eyesUntil=now+350;decoys=[];tracked=0;dashUntil=0;}else{laugh();message('Промах! Гринч злорадно хихикает.');flashUntil=now+120;blindUntil=now+230;}}
  function end(ok){cancelAnimationFrame(frame);$('#hintArrow').hidden=true;if(ok){screen('win');sparkle();burst(200);setTimeout(()=>burst(100),550);startMusic();}else{laugh();screen('lose');}}
  function circle(x,y,r,fill){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill()}
  function ellipse(x,y,rx,ry,r,fill){ctx.beginPath();ctx.ellipse(x,y,rx,ry,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill()}
@@ -64,17 +67,25 @@
  breadcrumbs.forEach((p,i)=>footprint(p.x,p.y,p.a,(i+1)/breadcrumbs.length*.75));maxDog(dog.x,dog.y);
  for(const t of trees)if(t.layer===2)pine(t.x,t.y,t.scale,t.tint);
  grinch(target.x,target.y,hitRadius()+3);
- const radius=clamp(Math.min(W,H)*.175,72,132)-hit*5, darkness=ctx.createRadialGradient(beam.x,beam.y,Math.max(3,radius*.65),beam.x,beam.y,radius);darkness.addColorStop(0,'rgba(0,0,0,.03)');darkness.addColorStop(.4,'rgba(0,0,0,.17)');darkness.addColorStop(1,'rgba(0,0,0,.985)');ctx.fillStyle=beam.active?darkness:'#000';ctx.fillRect(0,0,W,H);
- if(now<eyesUntil&&hyp(target.x-beam.x,target.y-beam.y)>radius*.75)grinch(target.x,target.y,hitRadius(),true);
+ const radius=lightRadius(), darkness=ctx.createRadialGradient(beam.x,beam.y,Math.max(3,radius*.65),beam.x,beam.y,radius);darkness.addColorStop(0,'rgba(0,0,0,.03)');darkness.addColorStop(.4,'rgba(0,0,0,.17)');darkness.addColorStop(1,'rgba(0,0,0,.985)');ctx.fillStyle=beam.active?darkness:'#000';ctx.fillRect(0,0,W,H);
+ if(now<eyesUntil){if(hyp(target.x-beam.x,target.y-beam.y)>radius*.75)grinch(target.x,target.y,hitRadius(),true);for(const d of decoys)if(hyp(d.x-beam.x,d.y-beam.y)>radius*.8)grinch(d.x,d.y,hitRadius()*.92,true);}
  if(now<assistEnd){ctx.save();ctx.strokeStyle='#b8fb84';ctx.lineWidth=3;ctx.setLineDash([6,7]);ctx.beginPath();ctx.arc(target.x,target.y,hitRadius()+14,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);let dx=target.x-dog.x,dy=target.y-dog.y,angle=Math.atan2(dy,dx);ctx.translate(dog.x+Math.cos(angle)*40,dog.y+Math.sin(angle)*40);ctx.rotate(angle);poly([[0,-8],[40,-8],[40,-18],[65,0],[40,18],[40,8],[0,8]],'#ccf89a');ctx.restore();}
  ctx.save();ctx.strokeStyle='#ffe1a76b';ctx.lineWidth=1;ctx.beginPath();ctx.arc(beam.x,beam.y,radius,0,Math.PI*2);ctx.stroke();line(beam.x-10,beam.y,beam.x-4,beam.y,'#ffecbb',1.3);line(beam.x+4,beam.y,beam.x+10,beam.y,'#ffecbb',1.3);line(beam.x,beam.y-10,beam.x,beam.y-4,'#ffecbb',1.3);line(beam.x,beam.y+4,beam.x,beam.y+10,'#ffecbb',1.3);ctx.restore();
  if(now<flashUntil){ctx.fillStyle='rgba(245,219,152,'+(flashUntil-now)/2000+')';ctx.fillRect(0,0,W,H)}
  }
  let trailAt=0;
- function loop(now){if(mode!=='hunt')return;const dt=Math.min(.05,(now-last)/1000);last=now;let remain=60-(now-startTime)/1000;if(remain<=0){timer.textContent='00:00';end(false);return}let sec=Math.ceil(remain);if(sec!==lastSec){lastSec=sec;timer.textContent=Math.floor(sec/60).toString().padStart(2,'0')+':'+(sec%60).toString().padStart(2,'0');tone(sec<10?1100:600,.05,sec<10?.07:.025,'triangle');timer.parentElement.classList.toggle('danger',sec<10)}$('#timebar').style.width=remain/60*100+'%';
- let dx=target.gx-target.x,dy=target.gy-target.y,d=hyp(dx,dy);if(d<25||rand()<dt*.55){chooseGoal(target);dx=target.gx-target.x;dy=target.gy-target.y;d=hyp(dx,dy)}let pace=clamp(W*.19,105,185)+hit*48;const speed=pace*(1+.11*Math.sin(now/310));let vx=dx/Math.max(1,d)*speed,vy=dy/Math.max(1,d)*speed;target.vx+=(vx-target.vx)*Math.min(1,dt*9);target.vy+=(vy-target.vy)*Math.min(1,dt*9);target.x=clamp(target.x+target.vx*dt,27,W-27);target.y=clamp(target.y+target.vy*dt,Math.min(115,H*.27),H-78);
+ function loop(now){if(mode!=='hunt')return;const dt=Math.min(.05,(now-last)/1000);last=now;let remain=HUNT_SECONDS-(now-startTime)/1000;if(remain<=0){timer.textContent='00:00';end(false);return}let sec=Math.ceil(remain);if(sec!==lastSec){lastSec=sec;timer.textContent=Math.floor(sec/60).toString().padStart(2,'0')+':'+(sec%60).toString().padStart(2,'0');tone(sec<10?1100:600,.05,sec<10?.07:.025,'triangle');timer.parentElement.classList.toggle('danger',sec<10)}$('#timebar').style.width=remain/HUNT_SECONDS*100+'%';
+ let dx=target.gx-target.x,dy=target.gy-target.y,d=hyp(dx,dy);if(d<25||rand()<dt*.55){chooseGoal(target);dx=target.gx-target.x;dy=target.gy-target.y;d=hyp(dx,dy)}let pace=clamp(W*.22,130,220)+hit*62;
+ if(hyp(target.x-beam.x,target.y-beam.y)<lightRadius()*.87){tracked+=dt;}else tracked=0;
+ if(tracked>.48&&now>dashCooldown){
+  const a=Math.atan2(target.y-beam.y,target.x-beam.x)+between(-.5,.5);
+  target.gx=clamp(target.x+Math.cos(a)*lightRadius()*2.2,32,W-32);
+  target.gy=clamp(target.y+Math.sin(a)*lightRadius()*2.2,Math.min(115,H*.27),H-78);
+  dx=target.gx-target.x;dy=target.gy-target.y;d=hyp(dx,dy);dashUntil=now+470;dashCooldown=now+1800-hit*190;tracked=0;message('Гринч заметил фонарик и сделал рывок!');
+ }
+ const speed=pace*(1+.13*Math.sin(now/310))*(now<dashUntil?1.42:1);let vx=dx/Math.max(1,d)*speed,vy=dy/Math.max(1,d)*speed;target.vx+=(vx-target.vx)*Math.min(1,dt*9);target.vy+=(vy-target.vy)*Math.min(1,dt*9);target.x=clamp(target.x+target.vx*dt,27,W-27);target.y=clamp(target.y+target.vy*dt,Math.min(115,H*.27),H-78);
  if(now-trailAt>255){breadcrumbs.push({x:target.x-target.vx*.12,y:target.y+16,a:Math.atan2(target.vy,target.vx)+Math.PI/2});if(breadcrumbs.length>13)breadcrumbs.shift();trailAt=now}
- if(now>nextEyes){eyesUntil=now+Math.max(380,780-hit*150);nextEyes=now+between(2600,4200)-hit*240;}
+ if(now>nextEyes){eyesUntil=now+Math.max(240,630-hit*165);nextEyes=now+between(1800,3000)-hit*180;decoys=Array.from({length:hit+1},()=>{let x=between(W*.08,W*.92),y=between(Math.min(H*.3,135),Math.max(Math.min(H*.3,135)+10,H*.78));for(let i=0;i<8&&hyp(x-target.x,y-target.y)<lightRadius()*2;i++){x=between(W*.08,W*.92);y=between(Math.min(H*.3,135),Math.max(Math.min(H*.3,135)+10,H*.78));}return{x,y}});}
  if(!dogSeen&&hyp(dog.x-beam.x,dog.y-beam.y)<Math.min(W,H)*.10){dogHeld+=dt;if(dogHeld>.42){dogSeen=true;assistEnd=now+2800;bark();message('Ты нашёл Макса! Он показывает, куда бежит Гринч.');$('#hintArrow').hidden=false;}}else dogHeld=0;if(now>assistEnd)$('#hintArrow').hidden=true;
  scene(now);frame=requestAnimationFrame(loop)}
  const countdown=$('#newyearClock');function updateNewYear(){const now=new Date(),date=new Date(2027,0,1),delta=Math.floor(Math.max(0,date-now)/1000);countdown.textContent=delta<=0?'С Новым 2027 годом!':Math.floor(delta/86400)+' д.  '+Math.floor(delta%86400/3600).toString().padStart(2,'0')+' ч.  '+Math.floor(delta%3600/60).toString().padStart(2,'0')+' м.  '+(delta%60).toString().padStart(2,'0')+' с.'}updateNewYear();setInterval(updateNewYear,1000);
