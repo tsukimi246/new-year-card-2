@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101812"><title>Поймай похитителя праздника | Новый год 2027</title><link rel="stylesheet" href="style.css?v=1"><script defer src="script.js?v=2-hard"></script><script defer src="arcade.js?v=1"></script></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101812"><title>Поймай похитителя праздника | Новый год 2027</title><link rel="stylesheet" href="style.css?v=3-victory"><script defer src="script.js?v=3-victory"></script><script defer src="arcade.js?v=1"></script></head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="i-light" viewBox="0 0 64 64"><path d="M22 30h20l-4 9v20H26V39z" fill="#987b46" stroke="#f1d5a1" stroke-width="2"/><path d="M20 24h24v7H20z" fill="#e5be75"/><path d="m22 22-12-17 44 0-12 17" fill="#ecce89" opacity=".3" stroke="#f1d7a4" stroke-width="2"/><path d="M30 43h4v8h-4z" fill="#fff5ce"/></symbol>
@@ -26,6 +26,21 @@
 <div class="hunt-bottom"><div id="status" role="status" aria-live="polite">Зелёные глаза выдают его в темноте.</div><div><button id="soundHunt" class="outline" aria-pressed="true">Звук: вкл</button> <button id="restart" class="outline">Заново</button></div></div><div id="hintArrow" class="hint-arrow" hidden>МАКС: СЮДА!</div>
 </section>
 <section id="lose" class="screen lose" hidden><div class="lose-panel"><svg viewBox="0 0 180 140" aria-hidden="true" class="villain"><defs><linearGradient id="fur" x2="1" y2="1"><stop stop-color="#b9d65c"/><stop offset="1" stop-color="#527c31"/></linearGradient></defs><path d="M44 70Q17 50 31 25L54 33Q66 9 89 21Q105 1 119 28L148 22Q164 50 132 75Q139 122 90 132Q39 122 44 70" fill="url(#fur)" stroke="#213f26" stroke-width="5"/><path d="M44 50 81 60 65 75 48 67ZM136 50 99 60 115 75 132 67Z" fill="#f7db77" stroke="#1b2c19" stroke-width="4"/><path d="M58 93Q92 123 126 86Q114 114 87 116Q65 114 58 93" fill="#20321c"/><path d="m78 100 8 7 8-5 9 2 7-7" stroke="#f4edcf" stroke-width="5" stroke-linecap="round"/><path d="M86 81q8-10 16 0" fill="#73583c"/><circle cx="66" cy="61" r="4" fill="#371e17"/><circle cx="114" cy="61" r="4" fill="#371e17"/></svg><p class="eyebrow">ВРЕМЯ ВЫШЛО</p><h2>Упс.<br><em>Новый год украден!</em></h2><p>Попробуй ещё раз, или останешься без подарков. Гринч уже мчится к следующей ёлке.</p><button id="tryAgain" class="gold-button">Отбить праздник заново →</button><button id="backStart" class="subtle">На главный экран</button></div></section>
+<section id="victory" class="screen victory" hidden aria-label="Мешок с подарками возвращён">
+  <div class="victory-glow"></div><div class="victory-ring"></div>
+  <div id="giftShower" aria-hidden="true"></div>
+  <div class="victory-stage"><p class="eyebrow">ЗАДАНИЕ ВЫПОЛНЕНО</p><h2>Праздник<br><em>спасён!</em></h2>
+  <svg class="victory-bag" viewBox="0 0 250 270" aria-hidden="true">
+    <defs><linearGradient id="bag-left" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#b77948"/><stop offset="1" stop-color="#653f29"/></linearGradient><linearGradient id="bag-right" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#d89c5b"/><stop offset="1" stop-color="#795031"/></linearGradient><radialGradient id="bag-shine"><stop stop-color="#fff5be"/><stop offset="1" stop-color="#d8ae6d" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="125" cy="247" rx="96" ry="12" fill="#100b0780"/>
+    <circle class="bag-light" cx="125" cy="132" r="115" fill="url(#bag-shine)"/>
+    <g class="bag-half bag-half-left"><path d="M125 78 88 39 61 46 95 92Q31 140 30 195Q25 238 85 245L125 245 118 218 127 195 118 170 128 149 119 122 128 103Z" fill="url(#bag-left)" stroke="#efbd79" stroke-width="2"/><path d="M91 96Q64 157 76 208M99 100Q94 161 100 216" stroke="#e0b478" stroke-opacity=".45" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M101 76 124 76" stroke="#e5c27e" stroke-width="7" stroke-linecap="round"/></g>
+    <g class="bag-half bag-half-right"><path d="M125 78 161 34 190 45 154 92Q220 142 219 197Q222 238 165 245L125 245 118 218 127 195 118 170 128 149 119 122 128 103Z" fill="url(#bag-right)" stroke="#efbd79" stroke-width="2"/><path d="M151 99Q184 158 173 217M145 104Q152 162 150 220" stroke="#efc68b" stroke-opacity=".4" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M126 76 153 76" stroke="#e5c27e" stroke-width="7" stroke-linecap="round"/><path d="M154 76q32-23 27 3-17 8-27-3" fill="none" stroke="#d7a956" stroke-width="5"/></g>
+    <path class="bag-crack" d="m125 85 4 18-10 19 9 27-10 21 9 25-9 23 7 28" stroke="#fff4b1" stroke-width="4" fill="none"/>
+  </svg>
+  <p class="victory-caption">Подарки возвращаются домой...</p></div>
+  <button id="skipVictory" class="outline">Открыть открытку →</button>
+</section>
 <section id="win" class="screen win" hidden>
 <canvas id="celebration"></canvas><div id="snowfall"></div>
 <header class="win-nav"><div><svg><use href="#i-star"/></svg> ПРАЗДНИК СПАСЁН</div><button id="playAgain" class="outline">Снова на охоту</button></header>
