@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
  const $=s=>document.querySelector(s), dialog=$('#miniDialog'), title=$('#miniTitle'), status=$('#miniStatus'), body=$('#miniBody'), reset=$('#miniReset');let active='',clean=()=>{};const icon=name=>'<svg aria-hidden="true" viewBox="0 0 64 64"><use href="#i-'+name+'"/></svg>', yes=()=>window.holidaySound?.sparkle();
- const labels={sumo:'Снежное сумо',slingshot:'Подарочный выстрел',piano:'Новогодняя музыкальная студия'};
+ const labels={sumo:'Снежное сумо',slingshot:'Подарочный выстрел',reindeer:'Слизарио: оленья упряжка',piano:'Новогодняя музыкальная студия'};
  const shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
  const msg=t=>status.textContent=t;
  function record(key,score,low=false){try{let old=Number(localStorage.getItem('winter2-'+key)||0);let best=low?(old?Math.min(old,score):score):Math.max(old,score);localStorage.setItem('winter2-'+key,best);return best}catch{return score}}
@@ -47,6 +47,27 @@
   draw();if(!done)frame=requestAnimationFrame(loop)}
   msg('Красный: WASD. Синий: стрелки. До трёх побед.');frame=requestAnimationFrame(loop);clean=()=>{cancelAnimationFrame(frame);unbind()}
  };
+ games.reindeer=()=>{
+  const {c,g,w,h}=stage('Оленья упряжка, управляется указателем и стрелками',335),keys=new Set(),unbind=keyControls(c,keys);
+  let frame=0,last=performance.now(),score=0,done=false,angle=0,aim={x:w*.8,y:h*.5},player={x:w*.3,y:h*.5,a:0,path:[],length:2,color:'#ad714a'},bots=[{x:w*.7,y:h*.23,a:2.6,path:[],length:3,color:'#89715b'},{x:w*.72,y:h*.75,a:-2.6,path:[],length:3,color:'#a38357'}],food=[];
+  const spawn=()=>({x:16+Math.random()*(w-32),y:16+Math.random()*(h-32)});for(let i=0;i<17;i++)food.push(spawn());
+  function steer(e){let r=c.getBoundingClientRect();aim={x:(e.clientX-r.left)*w/r.width,y:(e.clientY-r.top)*h/r.height}}c.addEventListener('pointermove',steer);c.addEventListener('pointerdown',steer);
+  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  function segments(p){const a=[];let cursor=0,last=p;for(const pos of p.path){cursor+=distance(last,pos);last=pos;if(cursor>=23*(a.length+1)){a.push(pos);if(a.length>=p.length)break}}return a}
+  function move(p,desired,dt,speed){let delta=Math.atan2(Math.sin(desired-p.a),Math.cos(desired-p.a));p.a+=Math.max(-3.2*dt,Math.min(3.2*dt,delta));p.path.unshift({x:p.x,y:p.y});if(p.path.length>420)p.path.pop();p.x+=Math.cos(p.a)*speed*dt;p.y+=Math.sin(p.a)*speed*dt}
+  function drawReindeer(p){const seg=segments(p);g.strokeStyle='#8b6445';g.lineWidth=2;g.beginPath();g.moveTo(p.x,p.y);seg.forEach(t=>g.lineTo(t.x,t.y));g.stroke();seg.forEach((t,i)=>{g.fillStyle=i%2?'#b84342':'#356f75';g.fillRect(t.x-10,t.y-7,20,14);g.strokeStyle='#e9c77c';g.strokeRect(t.x-10,t.y-7,20,14);g.fillStyle='#e1bb69';g.fillRect(t.x-2,t.y-7,4,14)});
+   g.save();g.translate(p.x,p.y);g.rotate(p.a);g.fillStyle=p.color;g.beginPath();g.ellipse(-4,0,13,9,0,0,Math.PI*2);g.fill();disk(g,8,0,7,'#c38b63');disk(g,14,0,3,'#cb3e37');g.strokeStyle='#ead0a2';g.lineWidth=2.5;g.beginPath();g.moveTo(6,-6);g.lineTo(1,-15);g.lineTo(8,-11);g.lineTo(11,-16);g.moveTo(6,6);g.lineTo(1,15);g.lineTo(8,11);g.lineTo(11,16);g.stroke();g.restore()}
+  function draw(){g.fillStyle='#d8edf0';g.fillRect(0,0,w,h);g.strokeStyle='#adcbd4';g.lineWidth=1;for(let x=0;x<w;x+=30){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}for(let y=0;y<h;y+=30){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}food.forEach((f,i)=>giftBox(g,f.x,f.y,13,['#b44242','#479083','#ad8343'][i%3]));bots.forEach(drawReindeer);drawReindeer(player)}
+  function resetBot(b){b.x=w*.3+Math.random()*w*.4;b.y=h*.2+Math.random()*h*.6;b.path=[];b.length=3;b.a=Math.random()*6.28}
+  function loop(now){let dt=Math.min(.045,(now-last)/1000);last=now;let dx=Number(keys.has('arrowright')||keys.has('d'))-Number(keys.has('arrowleft')||keys.has('a')),dy=Number(keys.has('arrowdown')||keys.has('s'))-Number(keys.has('arrowup')||keys.has('w'));angle=dx||dy?Math.atan2(dy,dx):Math.atan2(aim.y-player.y,aim.x-player.x);move(player,angle,dt,Math.min(105,79+score*1.5));
+   bots.forEach(b=>{let nearest=food.reduce((a,f)=>distance(f,b)<distance(a,b)?f:a,food[0]);let desired=Math.atan2(nearest.y-b.y,nearest.x-b.x);if(b.x<20||b.x>w-20||b.y<20||b.y>h-20)desired=Math.atan2(h/2-b.y,w/2-b.x);move(b,desired,dt,58);if(b.x<5||b.x>w-5||b.y<5||b.y>h-5)resetBot(b)});
+   [player,...bots].forEach(p=>food.forEach((f,i)=>{if(distance(p,f)<14){p.length=Math.min(15,p.length+1);food[i]=spawn();if(p===player){score++;yes();}}}));
+   let wall=player.x<9||player.x>w-9||player.y<9||player.y>h-9,hitBot=bots.some(b=>distance(player,b)<16||segments(b).some(t=>distance(player,t)<12)),own=segments(player).slice(3).some(t=>distance(player,t)<10);
+   if(wall||hitBot||own){done=true;msg('Упряжка остановилась. Подарков: '+score+' · Рекорд: '+record('reindeer',score));}else msg('Подарков: '+score+' · Длина упряжки: '+player.length+' · Курсор / стрелки');
+   draw();if(!done)frame=requestAnimationFrame(loop)}
+  draw();frame=requestAnimationFrame(loop);clean=()=>{cancelAnimationFrame(frame);unbind()}
+ };
+
  games.slingshot=()=>{
   const {c,g,w,h}=stage('Подарочный выстрел: потяните подарок назад и отпустите',320);
   const base={x:Math.min(75,w*.16),y:h*.58},ground=h-24,gravity=350;let projectile=null,drag=null,shots=6,score=0,frame=0,last=performance.now(),done=false;
@@ -87,7 +108,8 @@
   const play=mk('Воспроизвести',toggle);mk('Очистить',()=>{stop();cells.forEach(row=>row.fill(false));drumCells.forEach(row=>row.fill(false));refresh()});mk('Пример',()=>{stop();cells.forEach(row=>row.fill(false));drumCells.forEach(row=>row.fill(false));[[0,0],[2,2],[4,4],[5,6],[4,8],[2,10],[1,12],[0,14]].forEach(([n,j])=>cells[n][j]=true);[[0,0],[0,6],[0,10],[1,0],[1,8],[2,4],[2,12],[3,4],[3,12],[4,0],[4,2],[4,4],[4,6],[4,8],[4,10],[4,12],[4,14],[4,15],[5,7],[6,11]].forEach(([n,j])=>drumCells[n][j]=true);refresh();msg('Пример бита: измени ноты и ударные, затем нажми «Воспроизвести».')});
   function refresh(){[[cells,buttons],[drumCells,drumButtons]].forEach(([matrix,ui])=>matrix.forEach((row,n)=>row.forEach((v,j)=>{ui[n][j].classList.toggle('on',v);ui[n][j].setAttribute('aria-pressed',String(v))})))}
   const label=document.createElement('label');label.className='studio-tempo';label.textContent='Темп: 108 BPM ';let range=document.createElement('input');range.type='range';range.min='60';range.max='180';range.value='108';range.setAttribute('aria-label','Темп BPM');const value=document.createElement('span');value.textContent='108 BPM';label.textContent='Темп ';label.append(range,value);studio.append(label);range.oninput=()=>{tempo=Number(range.value);value.textContent=tempo+' BPM';if(playing){clearInterval(tick);tick=setInterval(beat,60000/tempo/2)}};
-  let codes=['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK'];const press=e=>{if(e.repeat||e.target===range)return;let i=codes.indexOf(e.code);if(i<0)i=keyNames.indexOf((e.key||'').toUpperCase());if(i>=0){e.preventDefault();playNote(i)}};window.addEventListener('keydown',press,true);
+  const volumeLabel=document.createElement('label');volumeLabel.className='studio-tempo';volumeLabel.textContent='Громкость ';const volume=document.createElement('input');volume.type='range';volume.min='0';volume.max='150';volume.value=String(window.holidaySound?.getVolume?.()??100);volume.setAttribute('aria-label','Громкость студии');const volText=document.createElement('span');volText.textContent=volume.value+'%';volumeLabel.append(volume,volText);studio.append(volumeLabel);volume.oninput=()=>{window.holidaySound?.setVolume(Number(volume.value));volText.textContent=volume.value+'%'};
+  let codes=['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK'];const press=e=>{if(e.repeat||e.target===range||e.target===volume)return;let i=codes.indexOf(e.code);if(i<0)i=keyNames.indexOf((e.key||'').toUpperCase());if(i>=0){e.preventDefault();playNote(i)}};window.addEventListener('keydown',press,true);
   clean=()=>{stop();window.removeEventListener('keydown',press,true);window.holidaySound?.resumeMusic()};
  };
 })();

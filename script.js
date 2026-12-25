@@ -1,26 +1,28 @@
 'use strict';
 (()=> {
  const $=s=>document.querySelector(s), intro=$('#intro'), hunt=$('#hunt'), lose=$('#lose'), victory=$('#victory'), win=$('#win'), world=$('#world'), ctx=world.getContext('2d'), timer=$('#timer'), status=$('#status');
- const HUNT_SECONDS=20;
+ let HUNT_SECONDS=30;
  let decoys=[],tracked=0,dashUntil=0,dashCooldown=0,misses=0,finishSeconds=0;
  let victoryTimer=0;
  let mode='intro', unlocked=false, W=1,H=1,dpr=1, last=0,startTime=0,hit=0,frame=0,seed=1,rand=Math.random, target, beam={x:0,y:0,active:false}, dog, dogSeen=false,dogHeld=0,assistEnd=0,eyesUntil=0,nextEyes=0,lastSec=-1,blindUntil=0,flashUntil=0,footTime=0,down=null,marks=[],trees=[],specks=[],breadcrumbs=[];
- let sound=true, audio=null,musicId=null,musicStep=0,musicOn=true;
+ let sound=true, audio=null,master=null,volume=100,musicId=null,musicStep=0,musicOn=true;
  const Audio=window.AudioContext||window.webkitAudioContext;
- function unlock(){if(!audio&&Audio) audio=new Audio();if(audio?.state==='suspended')audio.resume().catch(()=>{});}
- function tone(freq,duration=.12,vol=.035,type='sine',delay=0,end=null){if(!sound||!audio)return;const t=audio.currentTime+delay,osc=audio.createOscillator(),gain=audio.createGain();osc.type=type;osc.frequency.setValueAtTime(freq,t);if(end)osc.frequency.exponentialRampToValueAtTime(end,t+duration);gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(vol,t+.012);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);osc.connect(gain);gain.connect(audio.destination);osc.start(t);osc.stop(t+duration+.01);}
- function snowStep(){if(!sound||!audio)return;const t=audio.currentTime,b=audio.createBuffer(1,Math.floor(audio.sampleRate*.095),audio.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2)*.24;const n=audio.createBufferSource(),g=audio.createGain(),f=audio.createBiquadFilter();n.buffer=b;f.type='lowpass';f.frequency.value=1300;g.gain.value=.12;n.connect(f);f.connect(g);g.connect(audio.destination);n.start(t);}
+ function unlock(){if(!audio&&Audio){audio=new Audio();master=audio.createGain();master.gain.value=volume/100*2.15;const limiter=audio.createDynamicsCompressor();limiter.threshold.value=-16;limiter.knee.value=16;limiter.ratio.value=5;limiter.attack.value=.004;limiter.release.value=.15;master.connect(limiter);limiter.connect(audio.destination);}if(audio?.state==='suspended')audio.resume().catch(()=>{});}
+ function setVolume(v){volume=Math.max(0,Math.min(150,Number(v)||0));if(master)master.gain.value=volume/100*2.15;return volume}
+ function output(){return master||audio.destination}
+ function tone(freq,duration=.12,vol=.035,type='sine',delay=0,end=null){if(!sound||!audio)return;const t=audio.currentTime+delay,osc=audio.createOscillator(),gain=audio.createGain();osc.type=type;osc.frequency.setValueAtTime(freq,t);if(end)osc.frequency.exponentialRampToValueAtTime(end,t+duration);gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(vol,t+.012);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);osc.connect(gain);gain.connect(output());osc.start(t);osc.stop(t+duration+.01);}
+ function snowStep(){if(!sound||!audio)return;const t=audio.currentTime,b=audio.createBuffer(1,Math.floor(audio.sampleRate*.095),audio.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2)*.24;const n=audio.createBufferSource(),g=audio.createGain(),f=audio.createBiquadFilter();n.buffer=b;f.type='lowpass';f.frequency.value=1300;g.gain.value=.12;n.connect(f);f.connect(g);g.connect(output());n.start(t);}
  function laugh(){tone(220,.11,.08,'triangle',0,160);tone(250,.12,.08,'triangle',.13,180);tone(195,.19,.07,'triangle',.27,105);}
  function bark(){tone(150,.12,.12,'sawtooth',0,75);tone(190,.11,.08,'triangle',.15,87);}
  function sparkle(){[523,740,880].forEach((n,i)=>tone(n,.25,.07,'sine',i*.06))}
  // Original short bell motif; no borrowed melody or recording. Opt-in sound controls.
  const melody=[659.25,783.99,587.33,698.46,880,783.99,523.25,659.25,493.88,587.33,698.46,659.25,392,523.25,587.33,440,523.25,659.25,587.33,392,493.88,587.33,659.25,523.25];
  function stopMusic(){clearInterval(musicId);musicId=null}
- function startMusic(){stopMusic();if(!sound||!musicOn||!audio||mode!=='win')return;musicStep=0;const play=()=>{const f=melody[musicStep%melody.length];tone(f,.48,.031,'sine');tone(f*2,.24,.009,'sine');if(musicStep%3===0)tone([130.81,146.83,164.81,110,130.81,98,146.83,130.81][Math.floor(musicStep/3)%8],.85,.022,'triangle');musicStep++};play();musicId=setInterval(play,335)}
+ function startMusic(){stopMusic();if(!sound||!musicOn||!audio||mode!=='win')return;musicStep=0;const play=()=>{const f=melody[musicStep%melody.length];tone(f,.48,.055,'sine');tone(f*2,.24,.018,'sine');if(musicStep%3===0)tone([130.81,146.83,164.81,110,130.81,98,146.83,130.81][Math.floor(musicStep/3)%8],.85,.032,'triangle');musicStep++};play();musicId=setInterval(play,335)}
  function updateSound(){for(const el of [$('#soundIntro'),$('#soundHunt')]){el.setAttribute('aria-pressed',String(sound));el.textContent=el.id==='soundIntro'?(sound?'Звук включён':'Звук выключен'):(sound?'Звук: вкл':'Звук: выкл')}$('#win [data-action=music]').setAttribute('aria-pressed',String(sound&&musicOn));}
  function toggleSound(){sound=!sound;if(sound)unlock();else stopMusic();updateSound();if(mode==='win')startMusic();}
  $('#soundIntro').onclick=$('#soundHunt').onclick=toggleSound;
- function screen(name){mode=name;for(const [n,e] of [['candle',$('#candle')],['intro',intro],['hunt',hunt],['lose',lose],['victory',victory],['win',win]])e.hidden=n!==name;if(name!=='win')stopMusic();if(name==='win')window.scrollTo(0,0);}
+ function screen(name){mode=name;for(const [n,e] of [['candle',$('#candle')],['intro',intro],['hunt',hunt],['lose',lose],['victory',victory],['win',win]])e.hidden=n!==name;if(name!=='win')stopMusic();if(name==='win'){window.scrollTo(0,0);requestAnimationFrame(layoutRoom);}}
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),hyp=Math.hypot, between=(a,b)=>a+rand()*(b-a);
  function localRand(s){return ()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
  function view(){let r=world.getBoundingClientRect();return {w:r.width||innerWidth,h:r.height||innerHeight}}
@@ -29,11 +31,12 @@
  function surface(){const r=localRand(seed);trees=Array.from({length:Math.max(14,Math.floor(W/52))},(_,i)=>({x:r()*W,y:H*(.27+r()*.7),scale:.45+r()*1.35,tint:r(),layer:i%3})).sort((a,b)=>a.y-b.y);specks=Array.from({length:Math.floor(W*H/2800)},()=>({x:r()*W,y:110+r()*(H-170),size:r()*2.2+.65,a:r()*.45+.15}));marks=Array.from({length:12},(_,i)=>({x:W*(.12+r()*.76),y:135+r()*Math.max(30,H-245),r:r()*6.28,kind:i%3}));dog={x:rand()<.5?W*.1:W*.9,y:Math.max(145,H*.79)}}
  function chooseGoal(t){const pad=Math.min(48,W*.12);let tries=0,nx,ny;do{nx=between(pad,W-pad);ny=between(Math.min(H*.29,124),Math.max(Math.min(H*.29,124)+8,H-100));tries++}while(hyp(nx-t.x,ny-t.y)<Math.min(W,H)*.27&&tries<12);t.gx=nx;t.gy=ny; }
  function spawn(near=null){let t={x:between(W*.15,W*.85),y:between(Math.min(H*.3,145),Math.max(Math.min(H*.3,145)+10,H*.78)),gx:0,gy:0,vx:0,vy:0};if(near){for(let i=0;i<10&&hyp(t.x-near.x,t.y-near.y)<Math.min(W,H)*.42;i++){t.x=between(W*.14,W*.86);t.y=between(Math.min(H*.3,145),Math.max(Math.min(H*.3,145)+10,H*.78))}}chooseGoal(t);return t}
- function resetHUD(){hit=0;misses=0;finishSeconds=0;$('#hitCount').textContent='0 / 3';[...$('#hitPips').children].forEach(i=>i.classList.remove('on'));timer.textContent='00:20';timer.parentElement.classList.remove('danger');$('#timebar').style.width='100%';$('#stageLabel').textContent='Следуй за следами'}
- function start(){unlock();cancelAnimationFrame(frame);screen('hunt');resetHUD();target=null;resize();seed=Math.floor(rand()*1e8);surface();target=spawn();beam={x:W/2,y:H/2,active:true};dogSeen=false;dogHeld=0;assistEnd=0;eyesUntil=0;decoys=[];tracked=0;dashUntil=0;dashCooldown=0;blindUntil=0;flashUntil=0;lastSec=-1;breadcrumbs=[];down=null;startTime=performance.now();last=startTime;nextEyes=startTime+700;status.textContent='Зелёные глаза могут быть обманкой. Ищи настоящего Гринча!';$('#hintArrow').hidden=true;world.focus({preventScroll:true});frame=requestAnimationFrame(loop)}
+ function resetHUD(){hit=0;misses=0;finishSeconds=0;$('#hitCount').textContent='0 / 3';[...$('#hitPips').children].forEach(i=>i.classList.remove('on'));timer.textContent='00:'+String(HUNT_SECONDS).padStart(2,'0');timer.parentElement.classList.remove('danger');$('#timebar').style.width='100%';$('#stageLabel').textContent='Следуй за следами'}
+ function start(){const value=Number(document.querySelector('input[name=difficulty]:checked')?.value);HUNT_SECONDS=[15,30,45].includes(value)?value:30;unlock();cancelAnimationFrame(frame);screen('hunt');resetHUD();target=null;resize();seed=Math.floor(rand()*1e8);surface();target=spawn();beam={x:W/2,y:H/2,active:true};dogSeen=false;dogHeld=0;assistEnd=0;eyesUntil=0;decoys=[];tracked=0;dashUntil=0;dashCooldown=0;blindUntil=0;flashUntil=0;lastSec=-1;breadcrumbs=[];down=null;startTime=performance.now();last=startTime;nextEyes=startTime+700;status.textContent='Зелёные глаза могут быть обманкой. Ищи настоящего Гринча!';$('#hintArrow').hidden=true;world.focus({preventScroll:true});frame=requestAnimationFrame(loop)}
  $('#start').onclick=$('#restart').onclick=$('#tryAgain').onclick=start;
  $('#playAgain').onclick=()=>{screen('intro');$('#returnHome').hidden=!unlocked};
- $('#grinchBag').onclick=start;
+ $('#grinchBag').onclick=()=>{screen('intro');$('#returnHome').hidden=!unlocked};
+ document.querySelectorAll('input[name=difficulty]').forEach(input=>input.addEventListener('change',()=>{if(input.checked){$('#briefTime').textContent=input.value+' секунд';HUNT_SECONDS=Number(input.value)}}));
  $('#backStart').onclick=$('#returnHome').onclick=()=>{screen(unlocked?'win':'intro');if(unlocked)startMusic()};
  function aim(x,y){beam.x=clamp(x,0,W);beam.y=clamp(y,0,H);beam.active=true;const t=performance.now();if(t-footTime>230){snowStep();footTime=t}}
  function coordinates(e){const r=world.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
@@ -109,13 +112,38 @@
  const wishes=['Пусть самые смелые мечты станут планами, а планы — реальностью.','В новом году ты найдёшь то, что давно искал.','Пусть дом будет полон смеха и тепла.','Всё лучшее ещё впереди. И пусть удача будет на твоей стороне.','Пусть каждый день подарит маленькое чудо.','Смело открывай новые двери. За ними настоящие приключения.'];
  let snow=true,lights=true,snowLevel=2,fireplace=true;
  for(let i=0;i<120;i++){let p=document.createElement('span');p.className='snowbit';let s=between(2,8);p.style.cssText='left:'+between(0,100)+'%;width:'+s+'px;height:'+s+'px;animation-duration:'+between(2.8,9)+'s;animation-delay:-'+between(0,10)+'s';$('#snowfall').append(p)}
- const fx=$('#celebration'), fc=fx.getContext('2d');let particles=[],fxFrame=0,fxLast=0;function fxSize(){fx.width=innerWidth;fx.height=innerHeight}
- function burst(count=140){fxSize();let colors=['#e6b866','#f5e5ad','#c9584a','#92ccad','#fff6da'];for(let i=0;i<count;i++){const a=between(0,Math.PI*2),speed=between(70,450);particles.push({x:between(innerWidth*.12,innerWidth*.88),y:between(20,innerHeight*.28),vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-80,r:between(2,5),c:colors[Math.floor(rand()*colors.length)],life:between(.9,2.8),rot:between(0,7)})}if(!fxFrame){fxLast=performance.now();fxFrame=requestAnimationFrame(drawFX)}tone(392,.2,.04,'triangle');tone(659,.25,.028,'sine',.055)}
- function drawFX(t){let dt=Math.min(.05,(t-fxLast)/1000);fxLast=t;fc.clearRect(0,0,fx.width,fx.height);particles=particles.filter(p=>p.life>0);for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=140*dt;p.vx*=.99;p.life-=dt;p.rot+=dt*3;fc.save();fc.translate(p.x,p.y);fc.rotate(p.rot);fc.globalAlpha=clamp(p.life,0,1);fc.fillStyle=p.c;fc.fillRect(-p.r,-p.r/2,p.r*2,p.r);fc.restore()}fxFrame=particles.length&&mode==='win'?requestAnimationFrame(drawFX):0;if(!fxFrame)fc.clearRect(0,0,fx.width,fx.height)}
+ const fx=$('#celebration'), fc=fx.getContext('2d');let particles=[],fxFrame=0,fxLast=0;
+ function fxSize(){const plane=$('#windowPlane');const width=Math.max(1,Math.round(plane.clientWidth||300)),height=Math.max(1,Math.round(plane.clientHeight||230));if(fx.width!==width||fx.height!==height){fx.width=width;fx.height=height}}
+ function burst(count=140){if(mode!=='win')return;fxSize();const colors=['#ffc86b','#fff5d5','#fa695c','#a8f4d0','#b8caff'],groups=4;
+  for(let n=0;n<groups;n++){const x=between(fx.width*.16,fx.width*.84),y=between(fx.height*.12,fx.height*.69),color=colors[n%colors.length];for(let i=0;i<Math.floor(count/groups);i++){const angle=between(0,Math.PI*2),speed=between(12,Math.min(fx.width,fx.height)*.68);particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,r:between(.6,2.1),c:color,life:between(.8,2.1),rot:0})}}
+  if(!fxFrame){fxLast=performance.now();fxFrame=requestAnimationFrame(drawFX)}tone(392,.2,.04,'triangle');tone(659,.25,.028,'sine',.055)
+ }
+ function drawFX(t){let dt=Math.min(.05,(t-fxLast)/1000);fxLast=t;fc.clearRect(0,0,fx.width,fx.height);particles=particles.filter(p=>p.life>0);for(const p of particles){const oldX=p.x,oldY=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=36*dt;p.vx*=.99;p.life-=dt;fc.globalAlpha=clamp(p.life,0,1);fc.strokeStyle=p.c;fc.lineWidth=p.r;fc.shadowColor=p.c;fc.shadowBlur=6;fc.beginPath();fc.moveTo(oldX-p.vx*.04,oldY-p.vy*.04);fc.lineTo(p.x,p.y);fc.stroke();}fc.globalAlpha=1;fc.shadowBlur=0;fxFrame=particles.length&&mode==='win'?requestAnimationFrame(drawFX):0;if(!fxFrame)fc.clearRect(0,0,fx.width,fx.height)}
+ const room=$('#treeScene');let santaActive=false,santaTimer=0,santaGiftTimer=0;
+ function layoutRoom(){const r=room.getBoundingClientRect();if(!r.width||!r.height)return;const ratio=1672/941,photoW=Math.max(r.width,r.height*ratio),photoH=photoW/ratio,ox=(r.width-photoW)/2,oy=(r.height-photoH)/2;
+  const place=(selector,x,y,w,h=null,clampOn=false)=>{const el=$(selector);if(!el)return;let left=ox+x*photoW,top=oy+y*photoH,width=w*photoW,height=h===null?null:h*photoH;
+   if(clampOn){left=clamp(left,8,Math.max(8,r.width-width-8));top=clamp(top,8,Math.max(8,r.height-(height||width)-8));}
+   Object.assign(el.style,{left:left+'px',top:top+'px',right:'auto',bottom:'auto',width:width+'px'});if(height!==null)el.style.height=height+'px';};
+  place('#windowPlane',.392,.166,.273,.382);
+  place('.window-object',.392,.166,.273,.382);
+  place('.fireplace-object',.087,.47,.155,.245);
+  place('.music-object',.235,.255,.055,.10,true);
+  place('.lights-object',.716,.19,.15,.23,true);
+  place('.wish-object',.055,.79,.073,.12,true);
+  place('.fire-object',.57,.57,.047,.10,true);
+  place('.gift-object',.43,.78,.073,.12,true);
+  place('#santaVisit',.105,.43,.20,.43,true);
+  place('#santaGifts',.20,.74,.15,.15,true);
+  const sack=$('#grinchBag');sack.style.left=clamp(ox+.86*photoW,90,r.width-90)+'px';sack.style.top=clamp(oy+.48*photoH,180,r.height-170)+'px';sack.style.width=Math.max(68,Math.min(122,photoW*.073))+'px';
+  const gifts=$('.presents');let gw=Math.min(r.width*.46,photoW*.32),gx=clamp(ox+.65*photoW,8,r.width-gw-8);gifts.style.width=gw+'px';gifts.style.left=gx+'px';gifts.style.right='auto';gifts.style.bottom='4%';gifts.style.top='auto';fxSize();
+ }
+ window.addEventListener('resize',()=>{if(mode==='win')layoutRoom()},{passive:true});if(window.ResizeObserver)new ResizeObserver(()=>{if(mode==='win')layoutRoom()}).observe(room);
+ function visitSanta(){if(santaActive)return;santaActive=true;const santa=$('#santaVisit'),gifts=$('#santaGifts');clearTimeout(santaTimer);clearTimeout(santaGiftTimer);santa.hidden=false;santa.classList.remove('arriving');void santa.offsetWidth;santa.classList.add('arriving');$('#wish').textContent='Тише! Дед Мороз спускается через дымоход...';tone(230,.18,.07,'triangle',0,95);santaGiftTimer=setTimeout(()=>{gifts.hidden=false;gifts.classList.remove('gift-drop');void gifts.offsetWidth;gifts.classList.add('gift-drop');sparkle();$('#wish').textContent='Дед Мороз оставил тебе подарки у камина!';},1550);santaTimer=setTimeout(()=>{santa.hidden=true;santaActive=false;},3700);}
+ $('#santaPresent').onclick=()=>{unlock();sparkle();$('#wish').textContent='Подарок Деда Мороза: пусть новый год будет счастливым!';burst(120)};
  document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{unlock();switch(b.dataset.action){
  case'lights':lights=!lights;$('#treeScene').classList.toggle('lights-off',!lights);b.setAttribute('aria-pressed',String(lights));$('#wish').textContent=lights?'Гирлянда зажглась. Проведи по лампочкам!':'Гирлянда погасла.';break;
  case'snow':snowLevel=(snowLevel+1)%3;snow=snowLevel!==0;$('#snowfall').hidden=!snow;$('#snowfall').classList.toggle('heavy',snowLevel===2);b.setAttribute('aria-pressed',String(snow));$('#wish').textContent=['Снег за окном остановился.','За окном мягко падает снег.','За окном настоящая метель!'][snowLevel];document.querySelectorAll('.snowbit').forEach((fl,i)=>fl.hidden=snowLevel===1&&i>48);break;
- case'fireplace':fireplace=!fireplace;b.setAttribute('aria-pressed',String(fireplace));$('#wish').textContent=fireplace?'Камин снова согревает домик.':'Камин погас. Можно зажечь его снова.';if(fireplace)sparkle();break;
+ case'fireplace':fireplace=!fireplace;b.setAttribute('aria-pressed',String(fireplace));if(fireplace){$('#wish').textContent='Камин снова согревает домик.';sparkle()}else visitSanta();break;
  case'fire':burst(220);$('#wish').textContent='Пусть этот салют озарит твои мечты!';break;
  case'gift':$('#wish').textContent='В твоём подарке — '+['счастье на весь год!','неожиданное приключение!','встреча с хорошим другом!','большая удача!'][Math.floor(rand()*4)];burst(90);sparkle();break;
  case'music':musicOn=!(musicOn&&sound);if(musicOn)sound=true;updateSound();startMusic();break;
@@ -125,7 +153,7 @@
  const snowBank=document.createElement('span');snowBank.className='window-snowbank';$('#snowfall').append(snowBank);let depth=4;setInterval(()=>{if(mode==='win'&&snow){depth=Math.min(13,depth+(snowLevel===2?2:1));snowBank.style.height=depth+'%'}},3500);
  document.querySelectorAll('.present-game').forEach(el=>el.addEventListener('click',()=>{unlock();el.classList.add('opened');sparkle()}));
  const notes=[261.63,293.66,329.63,349.23,392,440,493.88,523.25],secret=[0,2,4,5,4,2,0];let sequence=[],lastNote=-1,lastNoteAt=0;
- function pianoNote(f,d=.25,velocity=1){unlock();tone(f,d,.14*velocity,'triangle');tone(f*2,Math.min(.15,d),.027*velocity,'sine');}
+ function pianoNote(f,d=.25,velocity=1){unlock();tone(f,d,.2*velocity,'triangle');tone(f*2,Math.min(.15,d),.038*velocity,'sine');}
  function ringBulb(b){if(!lights||mode!=='win')return;unlock();const i=Number(b.dataset.note),now=performance.now();if(lastNote===i&&now-lastNoteAt<150)return;const gap=now-lastNoteAt;if(gap>1450)sequence=[];lastNote=i;lastNoteAt=now;pianoNote(notes[i]);b.classList.add('note-on');setTimeout(()=>b.classList.remove('note-on'),220);sequence.push({i,t:now});sequence=sequence.slice(-secret.length);if(sequence.length===secret.length&&sequence.every((n,j)=>n.i===secret[j]&&(j===0||n.t-sequence[j-1].t>=100&&n.t-sequence[j-1].t<=1400))){sequence=[];burst(350);setTimeout(()=>burst(180),400);$('#wish').textContent='Секретная мелодия найдена! В небе над домиком праздничный салют.';sparkle()}}
  document.querySelectorAll('.bulb').forEach(b=>{b.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')ringBulb(b)});b.addEventListener('pointerdown',()=>ringBulb(b));b.addEventListener('click',e=>{if(e.detail===0)ringBulb(b)});});
  const garland=$('#musicalGarland');garland.addEventListener('pointermove',e=>{if(e.pointerType==='touch'&&e.buttons){const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('.bulb');if(b)ringBulb(b)}});
@@ -144,7 +172,7 @@
  $('#relight').onclick=()=>resetCandle();
  screen('intro');
  function drumNoise(duration,volume,filterType,freq,delay=0){
-  if(!sound||!audio)return;const t=audio.currentTime+delay,b=audio.createBuffer(1,Math.ceil(audio.sampleRate*duration),audio.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1);const src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();src.buffer=b;f.type=filterType;f.frequency.value=freq;f.Q.value=.8;g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.0001,t+duration);src.connect(f);f.connect(g);g.connect(audio.destination);src.start(t);src.stop(t+duration+.01);
+  if(!sound||!audio)return;const t=audio.currentTime+delay,b=audio.createBuffer(1,Math.ceil(audio.sampleRate*duration),audio.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1);const src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();src.buffer=b;f.type=filterType;f.frequency.value=freq;f.Q.value=.8;g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.0001,t+duration);src.connect(f);f.connect(g);g.connect(output());src.start(t);src.stop(t+duration+.01);
  }
  function drumSound(name,v=1){unlock();if(!sound||!audio)return;switch(name){
  case'kick':tone(140,.24,.31*v,'sine',0,43);tone(300,.032,.055*v,'triangle',0,75);break;
@@ -155,6 +183,6 @@
  case'openhat':drumNoise(.28,.11*v,'highpass',5400);break;
  case'perc':tone(780,.075,.09*v,'triangle',0,380);tone(1130,.035,.025*v,'sine',0,720);break;
  }}
- window.holidaySound={sparkle,tone,snowStep,note:pianoNote,drum:drumSound,pauseMusic:stopMusic,resumeMusic:startMusic};
+ window.holidaySound={sparkle,tone,snowStep,note:pianoNote,drum:drumSound,pauseMusic:stopMusic,resumeMusic:startMusic,setVolume,getVolume:()=>volume};
 })();
 
