@@ -114,7 +114,7 @@
  for(let i=0;i<120;i++){let p=document.createElement('span');p.className='snowbit';let s=between(2,8);p.style.cssText='left:'+between(0,100)+'%;width:'+s+'px;height:'+s+'px;animation-duration:'+between(2.8,9)+'s;animation-delay:-'+between(0,10)+'s';$('#snowfall').append(p)}
  const fx=$('#celebration'), fc=fx.getContext('2d');let particles=[],fxFrame=0,fxLast=0;
  function fxSize(){const plane=$('#windowPlane');const width=Math.max(1,Math.round(plane.clientWidth||300)),height=Math.max(1,Math.round(plane.clientHeight||230));if(fx.width!==width||fx.height!==height){fx.width=width;fx.height=height}}
- function burst(count=140){if(mode!=='win')return;fxSize();const colors=['#ffc86b','#fff5d5','#fa695c','#a8f4d0','#b8caff'],groups=4;
+ function burst(count=140,palette=null){if(mode!=='win')return;fxSize();const colors=palette||['#ffc86b','#fff5d5','#fa695c','#a8f4d0','#b8caff'],groups=4;
   for(let n=0;n<groups;n++){const x=between(fx.width*.16,fx.width*.84),y=between(fx.height*.12,fx.height*.69),color=colors[n%colors.length];for(let i=0;i<Math.floor(count/groups);i++){const angle=between(0,Math.PI*2),speed=between(12,Math.min(fx.width,fx.height)*.68);particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,r:between(.6,2.1),c:color,life:between(.8,2.1),rot:0})}}
   if(!fxFrame){fxLast=performance.now();fxFrame=requestAnimationFrame(drawFX)}tone(392,.2,.04,'triangle');tone(659,.25,.028,'sine',.055)
  }
@@ -152,9 +152,22 @@
  $('#snowfall').classList.add('heavy');
  const snowBank=document.createElement('span');snowBank.className='window-snowbank';$('#snowfall').append(snowBank);let depth=4;setInterval(()=>{if(mode==='win'&&snow){depth=Math.min(13,depth+(snowLevel===2?2:1));snowBank.style.height=depth+'%'}},3500);
  document.querySelectorAll('.present-game').forEach(el=>el.addEventListener('click',()=>{unlock();el.classList.add('opened');sparkle()}));
- const notes=[261.63,293.66,329.63,349.23,392,440,493.88,523.25],secret=[0,2,4,5,4,2,0];let sequence=[],lastNote=-1,lastNoteAt=0;
+ const notes=[261.63,293.66,329.63,349.23,392,440,493.88,523.25],secrets=[{notes:[0,2,4,5,4,2,0],maxGap:1400,maxTotal:8400,title:'Волшебная мелодия',fast:false},{notes:[0,1,2,3,4],maxGap:700,maxTotal:2100,title:'Быстрая искра',fast:true}],found=new Set();let sequence=[],lastNote=-1,lastNoteAt=0;
  function pianoNote(f,d=.25,velocity=1){unlock();tone(f,d,.2*velocity,'triangle');tone(f*2,Math.min(.15,d),.038*velocity,'sine');}
- function ringBulb(b){if(!lights||mode!=='win')return;unlock();const i=Number(b.dataset.note),now=performance.now();if(lastNote===i&&now-lastNoteAt<150)return;const gap=now-lastNoteAt;if(gap>1450)sequence=[];lastNote=i;lastNoteAt=now;pianoNote(notes[i]);b.classList.add('note-on');setTimeout(()=>b.classList.remove('note-on'),220);sequence.push({i,t:now});sequence=sequence.slice(-secret.length);if(sequence.length===secret.length&&sequence.every((n,j)=>n.i===secret[j]&&(j===0||n.t-sequence[j-1].t>=100&&n.t-sequence[j-1].t<=1400))){sequence=[];burst(350);setTimeout(()=>burst(180),400);$('#wish').textContent='Секретная мелодия найдена! В небе над домиком праздничный салют.';sparkle()}}
+ function updateSecrets(){const el=$('#garlandSecrets');el.textContent='Найдено секретов: '+found.size+' / '+secrets.length;}
+ function ringBulb(b){
+  if(!lights||mode!=='win')return;unlock();const i=Number(b.dataset.note),now=performance.now();
+  if(lastNote===i&&now-lastNoteAt<150)return;const gap=now-lastNoteAt;if(gap>1450)sequence=[];lastNote=i;lastNoteAt=now;
+  pianoNote(notes[i]);b.classList.add('note-on');setTimeout(()=>b.classList.remove('note-on'),220);sequence.push({i,t:now});sequence=sequence.slice(-7);
+  for(const secret of secrets){const trial=sequence.slice(-secret.notes.length);
+   if(trial.length!==secret.notes.length||trial.at(-1).t-trial[0].t>secret.maxTotal||!trial.every((note,j)=>note.i===secret.notes[j]&&(j===0||note.t-trial[j-1].t<=secret.maxGap)))continue;
+   found.add(secret.title);updateSecrets();sequence=[];
+   if(secret.fast){burst(310,['#9be9ff','#a8f4d0','#fff5d5','#cee1ff']);setTimeout(()=>burst(200,['#9be9ff','#a8f4d0','#fff5d5']),240);$('#wish').textContent='Быстрая искра! Морозные фейерверки вспыхнули за окном.';}
+   else{burst(350);setTimeout(()=>burst(180),400);$('#wish').textContent='Волшебная мелодия найдена! В небе над домиком праздничный салют.';}
+   sparkle();break;
+  }
+ }
+ updateSecrets();
  document.querySelectorAll('.bulb').forEach(b=>{b.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')ringBulb(b)});b.addEventListener('pointerdown',()=>ringBulb(b));b.addEventListener('click',e=>{if(e.detail===0)ringBulb(b)});});
  const garland=$('#musicalGarland');garland.addEventListener('pointermove',e=>{if(e.pointerType==='touch'&&e.buttons){const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('.bulb');if(b)ringBulb(b)}});
  // Light three candles before the room opens. Pointer hover or touch-hold is enough.
