@@ -33,6 +33,7 @@
  function start(){unlock();cancelAnimationFrame(frame);screen('hunt');resetHUD();target=null;resize();seed=Math.floor(rand()*1e8);surface();target=spawn();beam={x:W/2,y:H/2,active:true};dogSeen=false;dogHeld=0;assistEnd=0;eyesUntil=0;decoys=[];tracked=0;dashUntil=0;dashCooldown=0;blindUntil=0;flashUntil=0;lastSec=-1;breadcrumbs=[];down=null;startTime=performance.now();last=startTime;nextEyes=startTime+700;status.textContent='Зелёные глаза могут быть обманкой. Ищи настоящего Гринча!';$('#hintArrow').hidden=true;world.focus({preventScroll:true});frame=requestAnimationFrame(loop)}
  $('#start').onclick=$('#restart').onclick=$('#tryAgain').onclick=start;
  $('#playAgain').onclick=()=>screen('intro');
+ $('#grinchBag').onclick=start;
  $('#backStart').onclick=$('#returnHome').onclick=()=>{screen('win');startMusic()};
  function aim(x,y){beam.x=clamp(x,0,W);beam.y=clamp(y,0,H);beam.active=true;const t=performance.now();if(t-footTime>230){snowStep();footTime=t}}
  function coordinates(e){const r=world.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
@@ -121,7 +122,7 @@
  case'wish':const wish=wishes[Math.floor(rand()*wishes.length)];$('#wish').textContent=wish;showLetter(wish);break;
  }});
  $('#snowfall').classList.add('heavy');
- const snowBank=document.createElement('span');snowBank.className='window-snowbank';$('#snowfall').append(snowBank);let depth=4;setInterval(()=>{if(mode==='win'&&snow){depth=Math.min(34,depth+(snowLevel===2?2:1));snowBank.style.height=depth+'%'}},3500);
+ const snowBank=document.createElement('span');snowBank.className='window-snowbank';$('#snowfall').append(snowBank);let depth=4;setInterval(()=>{if(mode==='win'&&snow){depth=Math.min(13,depth+(snowLevel===2?2:1));snowBank.style.height=depth+'%'}},3500);
  document.querySelectorAll('.present-game').forEach(el=>el.addEventListener('click',()=>{unlock();el.classList.add('opened');sparkle()}));
  const notes=[261.63,293.66,329.63,349.23,392,440,493.88,523.25],secret=[0,2,4,5,4,2,0];let sequence=[],lastNote=-1,lastNoteAt=0;
  function pianoNote(f,d=.25){unlock();tone(f,d,.07,'triangle');tone(f*2,Math.min(.15,d),.014,'sine');}
