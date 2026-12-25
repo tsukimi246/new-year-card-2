@@ -1,7 +1,7 @@
 'use strict';
 (()=> {
  const $=s=>document.querySelector(s), intro=$('#intro'), hunt=$('#hunt'), lose=$('#lose'), victory=$('#victory'), win=$('#win'), world=$('#world'), ctx=world.getContext('2d'), timer=$('#timer'), status=$('#status');
- const HUNT_SECONDS=30;
+ const HUNT_SECONDS=15;
  let decoys=[],tracked=0,dashUntil=0,dashCooldown=0,misses=0,finishSeconds=0;
  let victoryTimer=0;
  let mode='intro', W=1,H=1,dpr=1, last=0,startTime=0,hit=0,frame=0,seed=1,rand=Math.random, target, beam={x:0,y:0,active:false}, dog, dogSeen=false,dogHeld=0,assistEnd=0,eyesUntil=0,nextEyes=0,lastSec=-1,blindUntil=0,flashUntil=0,footTime=0,down=null,marks=[],trees=[],specks=[],breadcrumbs=[];
@@ -29,7 +29,7 @@
  function surface(){const r=localRand(seed);trees=Array.from({length:Math.max(14,Math.floor(W/52))},(_,i)=>({x:r()*W,y:H*(.27+r()*.7),scale:.45+r()*1.35,tint:r(),layer:i%3})).sort((a,b)=>a.y-b.y);specks=Array.from({length:Math.floor(W*H/2800)},()=>({x:r()*W,y:110+r()*(H-170),size:r()*2.2+.65,a:r()*.45+.15}));marks=Array.from({length:12},(_,i)=>({x:W*(.12+r()*.76),y:135+r()*Math.max(30,H-245),r:r()*6.28,kind:i%3}));dog={x:rand()<.5?W*.1:W*.9,y:Math.max(145,H*.79)}}
  function chooseGoal(t){const pad=Math.min(48,W*.12);let tries=0,nx,ny;do{nx=between(pad,W-pad);ny=between(Math.min(H*.29,124),Math.max(Math.min(H*.29,124)+8,H-100));tries++}while(hyp(nx-t.x,ny-t.y)<Math.min(W,H)*.27&&tries<12);t.gx=nx;t.gy=ny; }
  function spawn(near=null){let t={x:between(W*.15,W*.85),y:between(Math.min(H*.3,145),Math.max(Math.min(H*.3,145)+10,H*.78)),gx:0,gy:0,vx:0,vy:0};if(near){for(let i=0;i<10&&hyp(t.x-near.x,t.y-near.y)<Math.min(W,H)*.42;i++){t.x=between(W*.14,W*.86);t.y=between(Math.min(H*.3,145),Math.max(Math.min(H*.3,145)+10,H*.78))}}chooseGoal(t);return t}
- function resetHUD(){hit=0;misses=0;finishSeconds=0;$('#hitCount').textContent='0 / 3';[...$('#hitPips').children].forEach(i=>i.classList.remove('on'));timer.textContent='00:30';timer.parentElement.classList.remove('danger');$('#timebar').style.width='100%';$('#stageLabel').textContent='Следуй за следами'}
+ function resetHUD(){hit=0;misses=0;finishSeconds=0;$('#hitCount').textContent='0 / 3';[...$('#hitPips').children].forEach(i=>i.classList.remove('on'));timer.textContent='00:15';timer.parentElement.classList.remove('danger');$('#timebar').style.width='100%';$('#stageLabel').textContent='Следуй за следами'}
  function start(){unlock();cancelAnimationFrame(frame);screen('hunt');resetHUD();target=null;resize();seed=Math.floor(rand()*1e8);surface();target=spawn();beam={x:W/2,y:H/2,active:true};dogSeen=false;dogHeld=0;assistEnd=0;eyesUntil=0;decoys=[];tracked=0;dashUntil=0;dashCooldown=0;blindUntil=0;flashUntil=0;lastSec=-1;breadcrumbs=[];down=null;startTime=performance.now();last=startTime;nextEyes=startTime+700;status.textContent='Зелёные глаза могут быть обманкой. Ищи настоящего Гринча!';$('#hintArrow').hidden=true;world.focus({preventScroll:true});frame=requestAnimationFrame(loop)}
  $('#start').onclick=$('#restart').onclick=$('#tryAgain').onclick=$('#playAgain').onclick=start;
  $('#backStart').onclick=()=>screen('intro');
